@@ -21,6 +21,7 @@ static double zxMonotonicSeconds(void)
     BOOL _closed;
     BOOL _readClosed;
     BOOL _writeStreamClosed;
+    volatile sig_atomic_t _cancelRequested;
 }
 @property (nonatomic, readonly) CFSocketNativeHandle fd;
 @property (nonatomic, readonly) CFReadStreamRef readStream;
@@ -38,6 +39,7 @@ static double zxMonotonicSeconds(void)
 - (BOOL)isClosed;
 - (BOOL)markReadClosed;
 - (BOOL)markClosed;
+- (volatile sig_atomic_t *)cancelFlag;
 - (void)closeWriteStreamSafely;
 @end
 
@@ -88,8 +90,17 @@ static double zxMonotonicSeconds(void)
     os_unfair_lock_lock(&_stateLock);
     BOOL transitioned = !_closed;
     _closed = YES;
+    _cancelRequested = 1;
     os_unfair_lock_unlock(&_stateLock);
     return transitioned;
+}
+
+// Set when the connection is torn down, not when the client merely finishes
+// sending. A client that starts a shell command and disconnects normally has
+// always had that command run to completion.
+- (volatile sig_atomic_t *)cancelFlag
+{
+    return &_cancelRequested;
 }
 
 - (void)closeWriteStreamSafely
@@ -368,7 +379,7 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
                 if ([connection isClosed]) {
                     return;
                 }
-                processTask((UInt8 *)[nullTerminatedCommand mutableBytes], connection.writeStream);
+                processTask((UInt8 *)[nullTerminatedCommand mutableBytes], connection.writeStream, [connection cancelFlag]);
             }
         };
 
