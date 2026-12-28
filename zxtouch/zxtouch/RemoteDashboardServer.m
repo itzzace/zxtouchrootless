@@ -152,7 +152,9 @@ static NSString *ZXDashboardIPAddress(void)
         close(socketHandle);
         return @"-1;;ZXTouch service is unavailable.";
     }
-    const char *message = command.UTF8String;
+    // The tweak only acts on CRLF-terminated commands. Without it no reply ever
+    // comes, every request here times out, and the dashboard shows "Offline".
+    const char *message = [command stringByAppendingString:@"\r\n"].UTF8String;
     if (send(socketHandle, message, strlen(message), 0) < 0) {
         self.lastError = @"Unable to send a command to the local ZXTouch service.";
         close(socketHandle);
