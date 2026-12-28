@@ -19,6 +19,8 @@
 #include "UpdateCache.h"
 #include "Screen.h"
 #include "Runner.h"
+#include <limits.h>
+#include <stdlib.h>
 
 extern CFRunLoopRef recordRunLoop;
 
@@ -105,12 +107,25 @@ void processTask(UInt8 *buff, CFWriteStreamRef writeStreamRef, volatile sig_atom
         }
 
     }
-    else if (taskType == TASK_RUN_SHELL)
+    else if (taskType == TASK_RUN_SHELL || taskType == TASK_RUN_SHELL_TIMEOUT)
     {
         @autoreleasepool{
+            const char *command = (const char *)eventData;
+            int timeoutMs = ZX_SHELL_CAPTURE_NO_TIMEOUT;
+            if (taskType == TASK_RUN_SHELL_TIMEOUT) {
+                char *end = NULL;
+                long value = strtol(command, &end, 10);
+                if (end == command || strncmp(end, ";;", 2) != 0 || value <= 0 || value > INT_MAX) {
+                    notifyClient((UInt8 *)"-1;;Invalid shell command timeout\r\n", writeStreamRef);
+                    return;
+                }
+                timeoutMs = (int)value;
+                command = end + 2;
+            }
+
             ZXShellCaptureResult result;
-            zxRunShellCommandWithOutput((const char *)eventData,
-                                        ZX_SHELL_CAPTURE_DEFAULT_TIMEOUT_MS,
+            zxRunShellCommandWithOutput(command,
+                                        timeoutMs,
                                         ZX_SHELL_CAPTURE_DEFAULT_MAX_OUTPUT,
                                         cancelRequested,
                                         &result);

@@ -316,13 +316,14 @@ if success:
 ## Run shell command
 
 ```python
-def run_shell_command(command, decode=True):
+def run_shell_command(command, decode=True, timeout=None):
     """Run a shell command on the device and capture its exit code and output
 
     Args:
         command: shell command string passed directly to `sh -c`
         decode: if True (default), decode stdout/stderr as UTF-8 strings;
                 if False, return raw bytes
+        timeout: seconds before the command is stopped (default: no limit)
 
     Returns:
         Result tuple. On execution, result is:
@@ -345,8 +346,9 @@ if ok:
 ```
 
 The wire response for `TASK_RUN_SHELL` (`13<command>\r\n`) is a single CRLF-terminated line:
-`0;;<exit_code>;;<base64_stdout>;;<base64_stderr>\r\n` (up to 256 KiB captured per stream, 30 s default timeout),
+`0;;<exit_code>;;<base64_stdout>;;<base64_stderr>\r\n` (up to 256 KiB captured per stream),
 or `-1;;<error_message>\r\n` if the shell could not be started or timed out.
+To set a time limit, send `TASK_RUN_SHELL_TIMEOUT` (`32<milliseconds>;;<command>\r\n`) instead. The reply is the same.
 
 ---
 

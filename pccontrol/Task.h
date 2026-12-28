@@ -27,6 +27,9 @@
 #define TASK_COLOR_SEARCHER 28
 #define TASK_PROMPT_INPUT 29
 #define TASK_SCREENSHOT 30
+// 31 is reserved for TASK_VIDEO_STREAM.
+// <timeout ms>;;<command>, otherwise the same as TASK_RUN_SHELL.
+#define TASK_RUN_SHELL_TIMEOUT 32
 
 
 // Used only by zxtouch-runner on its own connection. See Runner.h.

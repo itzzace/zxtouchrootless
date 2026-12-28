@@ -105,6 +105,16 @@ class ShellCommandProtocolTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(err, "Shell command timed out")
 
+    def test_timeout_uses_its_own_task_and_default_has_none(self):
+        device = make_device([encode_shell_response(0), encode_shell_response(0)])
+        device.run_shell_command("sleep 60")
+        device.run_shell_command("echo a;;b", timeout=1.5)
+        self.assertEqual(device.s.sent, [b"13sleep 60\r\n", b"321500;;echo a;;b\r\n"])
+
+        for bad in (0, -1, 0.0001, 10**9):
+            with self.assertRaises(ValueError):
+                device.run_shell_command("true", timeout=bad)
+
     def test_legacy_server_response_is_backwards_compatible(self):
         device = make_device([b"0\r\n"])
         ok, result = device.run_shell_command("echo hi")

@@ -11,6 +11,9 @@
 
 #define ZX_SHELL_CAPTURE_DEFAULT_MAX_OUTPUT (256 * 1024)
 #define ZX_SHELL_CAPTURE_DEFAULT_TIMEOUT_MS 30000
+// Shell commands had no time limit before output capture was added, so callers
+// that did not ask for one must not start getting killed.
+#define ZX_SHELL_CAPTURE_NO_TIMEOUT (-1)
 #define ZX_SHELL_CAPTURE_DEFAULT_DRAIN_GRACE_MS 250
 #define ZX_SHELL_CAPTURE_KILL_GRACE_MS 200
 

@@ -141,12 +141,15 @@ class zxtouch:
         self.s.send(datahandler.format_socket_data(tasktypes.TASK_SHOW_ALERT_BOX, title, content, duration))
         return self._recv_response()
 
-    def run_shell_command(self, command, decode=True):
+    def run_shell_command(self, command, decode=True, timeout=None):
         """Run a shell command on the device and capture its exit code and output.
 
         :param command: command to pass to `sh -c`
         :param decode: if True (default), decode stdout/stderr as UTF-8 strings;
                        if False, return raw bytes
+        :param timeout: seconds before the command is stopped and
+                        (False, "Shell command timed out") is returned.
+                        None (default) lets it run as long as it needs.
         :return: Result tuple:
                  (True, {"exit_code": int | None, "stdout": str | bytes, "stderr": str | bytes})
                  or (False, error_message) on spawn/timeout/protocol failure.
@@ -156,7 +159,15 @@ class zxtouch:
         if "\r\n" in command or "\x00" in command:
             raise ValueError("Shell command must not contain CRLF or NUL bytes")
 
-        self.s.sendall(datahandler.format_socket_data(tasktypes.TASK_RUN_SHELL, command))
+        if timeout is None:
+            request = datahandler.format_socket_data(tasktypes.TASK_RUN_SHELL, command)
+        else:
+            timeout_ms = int(timeout * 1000)
+            if not 0 < timeout_ms <= 2147483647:
+                raise ValueError("Shell command timeout must be a positive number of seconds")
+            request = datahandler.format_socket_data(tasktypes.TASK_RUN_SHELL_TIMEOUT, timeout_ms, command)
+
+        self.s.sendall(request)
         result = self._recv_response()
         if not result[0]:
             return False, result[1]

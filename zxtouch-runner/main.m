@@ -246,8 +246,10 @@ static NSString *encodeBase64Bytes(const uint8_t *bytes, size_t length)
 static void runCaptureJob(unsigned long generation, NSString *jobId, NSString *command,
                           int timeoutMs, size_t maxOutputBytes)
 {
-    if (timeoutMs <= 0 || timeoutMs > 300000) {
+    if (timeoutMs == 0) {
         timeoutMs = ZX_SHELL_CAPTURE_DEFAULT_TIMEOUT_MS;
+    } else if (timeoutMs < 0) {
+        timeoutMs = ZX_SHELL_CAPTURE_NO_TIMEOUT;
     }
     if (maxOutputBytes == 0 || maxOutputBytes > ZX_SHELL_CAPTURE_DEFAULT_MAX_OUTPUT) {
         maxOutputBytes = ZX_SHELL_CAPTURE_DEFAULT_MAX_OUTPUT;
