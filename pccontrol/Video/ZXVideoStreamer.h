@@ -17,6 +17,7 @@ dispatch_block_t zxVideoSubscribeTCPClient(int fd,
                                            size_t rawArgsLength,
                                            dispatch_block_t closeConnectionBlock,
                                            dispatch_block_t fdReleasedBlock,
+                                           dispatch_block_t *outRequestIDRBlock,
                                            NSString **outErrorMessage);
 
 #ifdef __cplusplus

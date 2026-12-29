@@ -12,6 +12,8 @@ typedef void (^ZXCaptureFrameHandler)(ZXCaptureSlot *slot,
 
 @interface ZXCaptureEngine : NSObject
 
+@property (nonatomic, copy) void (^onDropBlock)(BOOL isCapturePool);
+
 - (instancetype)initWithTargetFPS:(NSUInteger)fps
                      frameHandler:(ZXCaptureFrameHandler)frameHandler;
 - (BOOL)start;

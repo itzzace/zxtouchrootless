@@ -14,6 +14,7 @@ typedef NS_ENUM(NSUInteger, ZXSocketMode) {
 };
 
 static const NSUInteger kZXSocketMaxPendingBytes = 1024 * 1024;
+static const NSUInteger kZXSocketMaxStreamingCommandBytes = 64;
 static const double kZXSocketWriteNoProgressTimeoutSeconds = 5.0;
 
 static double zxMonotonicSeconds(void)
@@ -31,6 +32,8 @@ static double zxMonotonicSeconds(void)
     volatile sig_atomic_t _cancelRequested;
     BOOL _deferWriteStreamClose;
     dispatch_block_t _onCloseBlock;
+    dispatch_block_t _videoRequestIDRBlock;
+    BOOL _pendingVideoIDR;
 }
 @property (nonatomic, readonly) CFSocketNativeHandle fd;
 @property (nonatomic, readonly) CFReadStreamRef readStream;
@@ -54,6 +57,8 @@ static double zxMonotonicSeconds(void)
 - (BOOL)shouldDeferWriteStreamClose;
 - (void)attachOnCloseBlock:(dispatch_block_t)onCloseBlock;
 - (dispatch_block_t)takeOnCloseBlock;
+- (void)attachVideoRequestIDRBlock:(dispatch_block_t)requestIDRBlock;
+- (void)requestVideoIDR;
 - (void)closeWriteStreamSafely;
 @end
 
@@ -107,6 +112,8 @@ static double zxMonotonicSeconds(void)
     BOOL transitioned = !_closed;
     _closed = YES;
     _cancelRequested = 1;
+    _videoRequestIDRBlock = nil;
+    _pendingVideoIDR = NO;
     os_unfair_lock_unlock(&_stateLock);
     return transitioned;
 }
@@ -158,8 +165,44 @@ static double zxMonotonicSeconds(void)
     os_unfair_lock_lock(&_stateLock);
     dispatch_block_t block = _onCloseBlock;
     _onCloseBlock = nil;
+    _videoRequestIDRBlock = nil;
+    _pendingVideoIDR = NO;
     os_unfair_lock_unlock(&_stateLock);
     return block;
+}
+
+- (void)attachVideoRequestIDRBlock:(dispatch_block_t)requestIDRBlock
+{
+    dispatch_block_t fireNow = nil;
+    os_unfair_lock_lock(&_stateLock);
+    if (!_closed) {
+        _videoRequestIDRBlock = [requestIDRBlock copy];
+        if (_pendingVideoIDR && _videoRequestIDRBlock) {
+            _pendingVideoIDR = NO;
+            fireNow = _videoRequestIDRBlock;
+        }
+    }
+    os_unfair_lock_unlock(&_stateLock);
+    if (fireNow) {
+        fireNow();
+    }
+}
+
+- (void)requestVideoIDR
+{
+    dispatch_block_t fireNow = nil;
+    os_unfair_lock_lock(&_stateLock);
+    if (!_closed) {
+        if (_videoRequestIDRBlock) {
+            fireNow = _videoRequestIDRBlock;
+        } else {
+            _pendingVideoIDR = YES;
+        }
+    }
+    os_unfair_lock_unlock(&_stateLock);
+    if (fireNow) {
+        fireNow();
+    }
 }
 
 - (void)closeWriteStreamSafely
@@ -407,10 +450,48 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
         return;
     }
 
-    // Dedicated video streaming connections are strictly server-to-client once
-    // upgraded; any trailing client bytes close the stream immediately.
+    // Dedicated video streaming connections only accept bounded in-band
+    // control lines ("IDR\r\n"); any invalid bytes or overflow close the stream.
     if (connection.mode == ZXSocketModeStreaming) {
-        zxBeginClosingConnection(connection);
+        NSMutableData *streamBuf = connection.inputBuffer;
+        if ([streamBuf length] + (NSUInteger)hasRead > kZXSocketMaxStreamingCommandBytes) {
+            zxBeginClosingConnection(connection);
+            return;
+        }
+        [streamBuf appendBytes:readDataBuff length:(NSUInteger)hasRead];
+
+        for (;;) {
+            NSUInteger len = [streamBuf length];
+            if (len < 2) {
+                break;
+            }
+            const UInt8 *bytes = (const UInt8 *)[streamBuf bytes];
+            NSUInteger lineLen = NSNotFound;
+            for (NSUInteger i = 0; i + 1 < len; i++) {
+                if (bytes[i] == '\r' && bytes[i + 1] == '\n') {
+                    lineLen = i;
+                    break;
+                }
+            }
+            if (lineLen == NSNotFound) {
+                break;
+            }
+            if (lineLen != 3 || memcmp(bytes, "IDR", 3) != 0) {
+                zxBeginClosingConnection(connection);
+                return;
+            }
+            [streamBuf replaceBytesInRange:NSMakeRange(0, lineLen + 2) withBytes:NULL length:0];
+            [connection requestVideoIDR];
+        }
+
+        NSUInteger rem = [streamBuf length];
+        if (rem > 0) {
+            static const char kIDRPrefix[] = "IDR\r\n";
+            if (rem > 4 || memcmp([streamBuf bytes], kIDRPrefix, rem) != 0) {
+                zxBeginClosingConnection(connection);
+                return;
+            }
+        }
         return;
     }
 
@@ -502,6 +583,7 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
                     }
 
                     NSString *errorMessage = nil;
+                    dispatch_block_t requestIDRBlock = nil;
                     dispatch_block_t cancelVideo = zxVideoSubscribeTCPClient(
                         connection.fd,
                         (const char *)[rawArgsData bytes],
@@ -512,6 +594,7 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
                         ^{
                             [connection closeWriteStreamSafely];
                         },
+                        &requestIDRBlock,
                         &errorMessage);
 
                     if (!cancelVideo) {
@@ -527,6 +610,7 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
                         return;
                     }
 
+                    [connection attachVideoRequestIDRBlock:requestIDRBlock];
                     [connection attachOnCloseBlock:cancelVideo];
                 }
             });

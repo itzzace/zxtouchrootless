@@ -18,9 +18,24 @@
 @property (nonatomic, readonly) uint32_t sequence;
 @end
 
+typedef NS_ENUM(uint8_t, ZXVideoDropReason) {
+    ZXVideoDropCapturePool = 0,
+    ZXVideoDropGeometryTransition = 1,
+    ZXVideoDropInFlightLimit = 2,
+    ZXVideoDropPrepareFailed = 3,
+    ZXVideoDropSessionUnavailable = 4,
+    ZXVideoDropEncodeSubmitFailed = 5,
+    ZXVideoDropCallbackError = 6,
+    ZXVideoDropVTDropped = 7,
+    ZXVideoDropTCPBackpressure = 8,
+    ZXVideoDropReasonCount = 9,
+};
+
 typedef void (^ZXVideoEncodedFrameHandler)(ZXEncodedVideoFrame *frame);
 
 @interface ZXVideoEncoder : NSObject
+
+@property (nonatomic, copy) void (^onFatalError)(NSString *errorMessage);
 
 - (instancetype)initWithConfig:(ZXVideoStreamConfig)config
                   frameHandler:(ZXVideoEncodedFrameHandler)frameHandler;
@@ -33,7 +48,8 @@ typedef void (^ZXVideoEncodedFrameHandler)(ZXEncodedVideoFrame *frame);
 
 // Eagerly initializes the encoder session for the initial display snapshot so
 // handshake errors can be reported before sending the stream acceptance line.
-- (BOOL)prepareForSnapshot:(ZXDisplaySnapshot)snapshot;
+- (BOOL)prepareForSnapshot:(ZXDisplaySnapshot)snapshot
+              errorMessage:(NSString **)outError;
 
 // Submits a captured BGRA pixel buffer. releaseInput is guaranteed to be called
 // once pixel conversion/reading is finished (never retained across async encode).
@@ -42,6 +58,7 @@ typedef void (^ZXVideoEncodedFrameHandler)(ZXEncodedVideoFrame *frame);
                     ptsUs:(uint64_t)ptsUs
              releaseInput:(dispatch_block_t)releaseInput;
 
+- (void)recordDrop:(ZXVideoDropReason)reason;
 - (void)requestKeyFrame;
 - (void)invalidate;
 

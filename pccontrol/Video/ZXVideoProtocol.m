@@ -28,6 +28,23 @@ static BOOL zxParseStrictInt(NSString *value, long long minVal, long long maxVal
     return YES;
 }
 
+static BOOL zxParseTriState(NSString *value, ZXVideoTriState *outState)
+{
+    if ([value isEqualToString:@"auto"]) {
+        if (outState) *outState = ZXVideoTriStateAuto;
+        return YES;
+    }
+    if ([value isEqualToString:@"off"]) {
+        if (outState) *outState = ZXVideoTriStateOff;
+        return YES;
+    }
+    if ([value isEqualToString:@"on"]) {
+        if (outState) *outState = ZXVideoTriStateOn;
+        return YES;
+    }
+    return NO;
+}
+
 BOOL zxVideoParseRequest(const char *rawArgs, size_t rawArgsLength, ZXVideoStreamConfig *outConfig, NSString **outError)
 {
     if (!outConfig) {
@@ -41,8 +58,18 @@ BOOL zxVideoParseRequest(const char *rawArgs, size_t rawArgsLength, ZXVideoStrea
     BOOL sawBitrate = NO;
     BOOL sawQuality = NO;
     BOOL sawRotate = NO;
+    BOOL sawProfile = NO;
+    BOOL sawLLRC = NO;
+    BOOL sawLTR = NO;
+    BOOL sawRefs = NO;
+    BOOL sawGop = NO;
+    BOOL sawMaxQP = NO;
+    BOOL sawVbrPeak = NO;
+    BOOL sawDownsampling = NO;
+    BOOL sawCaps = NO;
 
     ZXVideoStreamConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));
     cfg.version = kZXVideoProtocolVersion;
     cfg.codec = ZXVideoCodecH264;
     cfg.rotateMode = ZXVideoRotateAuto;
@@ -50,6 +77,15 @@ BOOL zxVideoParseRequest(const char *rawArgs, size_t rawArgsLength, ZXVideoStrea
     cfg.maxDim = 0;
     cfg.bitrate = 4000000;
     cfg.quality = 75;
+    cfg.profile = ZXVideoH264ProfileAuto;
+    cfg.lowLatencyRateControl = ZXVideoTriStateAuto;
+    cfg.enableLTR = ZXVideoTriStateAuto;
+    cfg.referenceBufferCount = 0;
+    cfg.gop = 0;
+    cfg.maxQP = 0;
+    cfg.vbrPeakPercent = 0;
+    cfg.downsampling = ZXVideoDownsamplingAuto;
+    cfg.requestCaps = NO;
 
     if (rawArgs && rawArgsLength > 0) {
         if (rawArgsLength > 1024) {
@@ -162,6 +198,122 @@ BOOL zxVideoParseRequest(const char *rawArgs, size_t rawArgsLength, ZXVideoStrea
                     return NO;
                 }
                 sawRotate = YES;
+            } else if ([key isEqualToString:@"profile"]) {
+                if (sawProfile) {
+                    if (outError) *outError = @"Duplicate parameter: profile";
+                    return NO;
+                }
+                if ([val isEqualToString:@"auto"]) {
+                    cfg.profile = ZXVideoH264ProfileAuto;
+                } else if ([val isEqualToString:@"baseline"]) {
+                    cfg.profile = ZXVideoH264ProfileBaseline;
+                } else if ([val isEqualToString:@"constrained_baseline"]) {
+                    cfg.profile = ZXVideoH264ProfileConstrainedBaseline;
+                } else if ([val isEqualToString:@"main"]) {
+                    cfg.profile = ZXVideoH264ProfileMain;
+                } else if ([val isEqualToString:@"high"]) {
+                    cfg.profile = ZXVideoH264ProfileHigh;
+                } else if ([val isEqualToString:@"constrained_high"]) {
+                    cfg.profile = ZXVideoH264ProfileConstrainedHigh;
+                } else {
+                    if (outError) *outError = @"Invalid profile: expected auto, baseline, constrained_baseline, main, high, or constrained_high";
+                    return NO;
+                }
+                sawProfile = YES;
+            } else if ([key isEqualToString:@"llrc"]) {
+                if (sawLLRC) {
+                    if (outError) *outError = @"Duplicate parameter: llrc";
+                    return NO;
+                }
+                if (!zxParseTriState(val, &cfg.lowLatencyRateControl)) {
+                    if (outError) *outError = @"Invalid llrc: expected auto, on, or off";
+                    return NO;
+                }
+                sawLLRC = YES;
+            } else if ([key isEqualToString:@"ltr"]) {
+                if (sawLTR) {
+                    if (outError) *outError = @"Duplicate parameter: ltr";
+                    return NO;
+                }
+                if (!zxParseTriState(val, &cfg.enableLTR)) {
+                    if (outError) *outError = @"Invalid ltr: expected auto, on, or off";
+                    return NO;
+                }
+                sawLTR = YES;
+            } else if ([key isEqualToString:@"refs"]) {
+                if (sawRefs) {
+                    if (outError) *outError = @"Duplicate parameter: refs";
+                    return NO;
+                }
+                if ([val isEqualToString:@"auto"]) {
+                    cfg.referenceBufferCount = 0;
+                } else if (!zxParseStrictInt(val, 1, 8, &cfg.referenceBufferCount)) {
+                    if (outError) *outError = @"Invalid refs: expected auto or 1-8";
+                    return NO;
+                }
+                sawRefs = YES;
+            } else if ([key isEqualToString:@"gop"]) {
+                if (sawGop) {
+                    if (outError) *outError = @"Duplicate parameter: gop";
+                    return NO;
+                }
+                if (!zxParseStrictInt(val, 0, 600, &cfg.gop)) {
+                    if (outError) *outError = @"Invalid gop: expected 0-600";
+                    return NO;
+                }
+                sawGop = YES;
+            } else if ([key isEqualToString:@"max_qp"]) {
+                if (sawMaxQP) {
+                    if (outError) *outError = @"Duplicate parameter: max_qp";
+                    return NO;
+                }
+                if ([val isEqualToString:@"auto"]) {
+                    cfg.maxQP = 0;
+                } else if (!zxParseStrictInt(val, 10, 51, &cfg.maxQP)) {
+                    if (outError) *outError = @"Invalid max_qp: expected auto or 10-51";
+                    return NO;
+                }
+                sawMaxQP = YES;
+            } else if ([key isEqualToString:@"vbr_peak"]) {
+                if (sawVbrPeak) {
+                    if (outError) *outError = @"Duplicate parameter: vbr_peak";
+                    return NO;
+                }
+                if ([val isEqualToString:@"auto"]) {
+                    cfg.vbrPeakPercent = 0;
+                } else if (!zxParseStrictInt(val, 100, 300, &cfg.vbrPeakPercent)) {
+                    if (outError) *outError = @"Invalid vbr_peak: expected auto or 100-300";
+                    return NO;
+                }
+                sawVbrPeak = YES;
+            } else if ([key isEqualToString:@"downsampling"]) {
+                if (sawDownsampling) {
+                    if (outError) *outError = @"Duplicate parameter: downsampling";
+                    return NO;
+                }
+                if ([val isEqualToString:@"auto"]) {
+                    cfg.downsampling = ZXVideoDownsamplingAuto;
+                } else if ([val isEqualToString:@"average"]) {
+                    cfg.downsampling = ZXVideoDownsamplingAverage;
+                } else if ([val isEqualToString:@"decimate"]) {
+                    cfg.downsampling = ZXVideoDownsamplingDecimate;
+                } else {
+                    if (outError) *outError = @"Invalid downsampling: expected auto, average, or decimate";
+                    return NO;
+                }
+                sawDownsampling = YES;
+            } else if ([key isEqualToString:@"caps"]) {
+                if (sawCaps) {
+                    if (outError) *outError = @"Duplicate parameter: caps";
+                    return NO;
+                }
+                int capsVal = 0;
+                if (!zxParseStrictInt(val, 0, 1, &capsVal)) {
+                    if (outError) *outError = @"Invalid caps: expected 0 or 1";
+                    return NO;
+                }
+                cfg.requestCaps = (capsVal != 0);
+                sawCaps = YES;
             } else {
                 if (outError) *outError = [NSString stringWithFormat:@"Unknown video parameter: %@", key];
                 return NO;
@@ -173,9 +325,15 @@ BOOL zxVideoParseRequest(const char *rawArgs, size_t rawArgsLength, ZXVideoStrea
         if (outError) *outError = @"quality parameter is only valid for mjpeg codec";
         return NO;
     }
-    if (cfg.codec == ZXVideoCodecMJPEG && sawBitrate) {
-        if (outError) *outError = @"bitrate parameter is only valid for h264 codec";
-        return NO;
+    if (cfg.codec == ZXVideoCodecMJPEG) {
+        if (sawBitrate) {
+            if (outError) *outError = @"bitrate parameter is only valid for h264 codec";
+            return NO;
+        }
+        if (sawProfile || sawLLRC || sawLTR || sawRefs || sawGop || sawMaxQP || sawVbrPeak) {
+            if (outError) *outError = @"H.264 encoder parameters are only valid for h264 codec";
+            return NO;
+        }
     }
 
     if (!sawFps) {
@@ -196,11 +354,19 @@ BOOL zxVideoConfigEqual(const ZXVideoStreamConfig *a, const ZXVideoStreamConfig 
         a->codec != b->codec ||
         a->rotateMode != b->rotateMode ||
         a->fps != b->fps ||
-        a->maxDim != b->maxDim) {
+        a->maxDim != b->maxDim ||
+        a->downsampling != b->downsampling) {
         return NO;
     }
     if (a->codec == ZXVideoCodecH264) {
-        return a->bitrate == b->bitrate;
+        return a->bitrate == b->bitrate &&
+               a->profile == b->profile &&
+               a->lowLatencyRateControl == b->lowLatencyRateControl &&
+               a->enableLTR == b->enableLTR &&
+               a->referenceBufferCount == b->referenceBufferCount &&
+               a->gop == b->gop &&
+               a->maxQP == b->maxQP &&
+               a->vbrPeakPercent == b->vbrPeakPercent;
     }
     return a->quality == b->quality;
 }
@@ -210,12 +376,60 @@ NSString *zxVideoMimeType(ZXVideoCodec codec)
     return (codec == ZXVideoCodecMJPEG) ? @"video/mjpeg" : @"video/h264";
 }
 
+const char *zxVideoH264ProfileName(ZXVideoH264Profile profile)
+{
+    switch (profile) {
+        case ZXVideoH264ProfileAuto: return "auto";
+        case ZXVideoH264ProfileBaseline: return "baseline";
+        case ZXVideoH264ProfileConstrainedBaseline: return "constrained_baseline";
+        case ZXVideoH264ProfileMain: return "main";
+        case ZXVideoH264ProfileHigh: return "high";
+        case ZXVideoH264ProfileConstrainedHigh: return "constrained_high";
+    }
+    return "unknown";
+}
+
+const char *zxVideoTriStateName(ZXVideoTriState state)
+{
+    switch (state) {
+        case ZXVideoTriStateAuto: return "auto";
+        case ZXVideoTriStateOff: return "off";
+        case ZXVideoTriStateOn: return "on";
+    }
+    return "unknown";
+}
+
+const char *zxVideoDownsamplingName(ZXVideoDownsamplingMode mode)
+{
+    switch (mode) {
+        case ZXVideoDownsamplingAuto: return "auto";
+        case ZXVideoDownsamplingAverage: return "average";
+        case ZXVideoDownsamplingDecimate: return "decimate";
+    }
+    return "unknown";
+}
+
 NSData *zxVideoAcceptanceHeaderData(const ZXVideoStreamConfig *config,
                                     int width,
                                     int height,
                                     uint8_t orientation,
                                     uint8_t rotationCW)
 {
+    if (config->requestCaps) {
+        NSString *caps = (config->codec == ZXVideoCodecH264) ? @"idr" : @"none";
+        NSString *line = [NSString stringWithFormat:@"0;;%@;;%u;;%u;;%d;;%d;;%d;;%u;;%u;;caps=%@\r\n",
+                          zxVideoMimeType(config->codec),
+                          (unsigned)config->version,
+                          (unsigned)kZXVideoFrameHeaderSize,
+                          width,
+                          height,
+                          config->fps,
+                          (unsigned)orientation,
+                          (unsigned)(rotationCW & 3u),
+                          caps];
+        return [line dataUsingEncoding:NSASCIIStringEncoding];
+    }
+
     NSString *line = [NSString stringWithFormat:@"0;;%@;;%u;;%u;;%d;;%d;;%d;;%u;;%u\r\n",
                       zxVideoMimeType(config->codec),
                       (unsigned)config->version,

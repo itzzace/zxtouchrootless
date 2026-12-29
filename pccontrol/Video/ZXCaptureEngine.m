@@ -143,6 +143,9 @@ static uint64_t zxCaptureNowUs(void)
     ZXCaptureSlot *slot = [activePool acquireSlot];
     if (!slot) {
         // Downstream encoder is still busy; skip this tick to avoid queue buildup.
+        if (self.onDropBlock) {
+            self.onDropBlock(YES);
+        }
         return;
     }
 
@@ -159,6 +162,9 @@ static uint64_t zxCaptureNowUs(void)
         after.surfaceWidth != snapshot.surfaceWidth ||
         after.surfaceHeight != snapshot.surfaceHeight) {
         [activePool releaseSlot:slot];
+        if (self.onDropBlock) {
+            self.onDropBlock(NO);
+        }
         return;
     }
 
