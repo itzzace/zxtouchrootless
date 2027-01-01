@@ -1,6 +1,6 @@
 # ZXTouch Rootless
 
-Rootless and roothide port of ZXTouch for iOS 15 to 18, maintained by [Epic0001](https://github.com/itzzace/zxtouchrootless).
+Rootless and roothide port of ZXTouch for iOS 15 to 18, maintained by [itzzace](https://github.com/itzzace/zxtouchrootless).
 
 A system-wide touch simulation library for iOS. It simulates touches, plays back recordings, and runs automation scripts without injecting into any app process.
 
@@ -757,5 +757,5 @@ See [`.github/workflows/build.yml`](.github/workflows/build.yml).
 
 | | |
 |--|--|
-| iOS 15 to 18 rootless and roothide port | [Epic0001](https://github.com/Epic0001) |
+| iOS 15 to 18 rootless and roothide port | [itzzace](https://github.com/itzzace) |
 | Original ZXTouch | [xuan32546](https://github.com/xuan32546) |

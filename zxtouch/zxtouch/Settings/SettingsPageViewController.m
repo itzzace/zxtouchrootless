@@ -225,7 +225,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
             @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Dark Mode", @"switch_click_handler": NSStringFromSelector(@selector(handleDarkModeToggle:)), @"switch_init_status": @(darkMode)}
         ],
         @[
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"iOS 15-18 port by Epic0001", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"iOS 15-18 port by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
         ]
     ];
      
@@ -286,7 +286,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
             @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Dark Mode", @"switch_click_handler": NSStringFromSelector(@selector(handleDarkModeToggle:)), @"switch_init_status": @(darkMode)}
         ],
         @[
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"iOS 15-18 port by Epic0001", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"iOS 15-18 port by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
         ]
     ];
     [_tableView reloadData];
@@ -567,7 +567,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 - (void)handleCreditsTap:(TableViewCellWithEntry*)cell {
     // Show a brief about alert
     [Util showAlertBoxWithOneOption:self title:@"ZXTouch Rootless"
-        message:@"iOS 16 Rootless (Dopamine) port by Epic0001\nhttps://github.com/itzzace/zxtouchrootless"
+        message:@"iOS 16 Rootless (Dopamine) port by itzzace\nhttps://github.com/itzzace/zxtouchrootless"
         buttonString:@"OK"];
 }
 
