@@ -105,6 +105,7 @@ Return the string from a area
     {
         VNRecognizedText* text = [i topCandidates:1][0];
         NSString* textString = [text string];
+        NSString* safeText = [textString stringByReplacingOccurrencesOfString:@";;" withString:@"; ;"]; // ;; separates the lines
 
         VNRectangleObservation* boundingBox = [text boundingBoxForRange:NSMakeRange(0, [textString length]) error:nil];
 
@@ -115,7 +116,7 @@ Return the string from a area
         float rectx = boundingBox.topLeft.x * recognizeRect.size.width + recognizeRect.origin.x;
         float recty = (1 - boundingBox.topLeft.y) * recognizeRect.size.height + recognizeRect.origin.y;
 
-        NSString* outputString = [NSString stringWithFormat:@"%@,,%d,,%d,,%d,,%d", textString, (int)rectx, (int)recty, (int)rectWidth, (int)rectHeight];
+        NSString* outputString = [NSString stringWithFormat:@"%@,,%d,,%d,,%d,,%d", safeText, (int)rectx, (int)recty, (int)rectWidth, (int)rectHeight];
 
         [stringList addObject:outputString];
     }

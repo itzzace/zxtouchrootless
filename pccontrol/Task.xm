@@ -230,8 +230,13 @@ void processTask(UInt8 *buff, CFWriteStreamRef writeStreamRef, volatile sig_atom
     {
         @autoreleasepool {
             NSError *err = nil;
-            CGRect result = screenMatchFromRawData(eventData, &err);
-            if (err)
+            NSString *matches = screenMatchesFromRawData(eventData, &err);
+            CGRect result = matches || err ? CGRectZero : screenMatchFromRawData(eventData, &err);
+            if (matches)
+            {
+                notifyClient((UInt8*)[[NSString stringWithFormat:@"0;;%@\r\n", matches] UTF8String], writeStreamRef);
+            }
+            else if (err)
             {
                 notifyClient((UInt8*)[[err localizedDescription] UTF8String], writeStreamRef);
             }

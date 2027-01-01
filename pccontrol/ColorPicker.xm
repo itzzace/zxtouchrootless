@@ -1,9 +1,54 @@
 #include "ColorPicker.h"
 #include "Screen.h"
+#import "ScreenSearch.h"
+#import "ScreenPixels.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <mach/mach.h>
 
 #define COLOR_SEARCHER_SEARCH_SINGLE_POINT 1
+#define COLOR_SEARCHER_SEARCH_PATTERN 2
+
+static NSError *colorSearchError(NSString *message) {
+    return [NSError errorWithDomain:@"com.zjx.zxtouchsp" code:999
+                           userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"-1;;%@\r\n", message]}];
+}
+
+// 2;;x;;y;;width;;height;;tolerance;;limit;;spacing;;red,,green,,blue,,dx,,dy[;;more points]
+// Returns x,,y for every hit.
+static NSString *searchColorPattern(NSArray<NSString *> *data, NSError **error) {
+    int pointCount = (int)data.count - 8;
+    if (pointCount < 1 || pointCount > 64) {
+        *error = colorSearchError(@"A color search needs 1 to 64 colors.");
+        return nil;
+    }
+    ZXColorPoint points[64];
+    for (int i = 0; i < pointCount; i++) {
+        NSArray<NSString *> *parts = [data[8 + i] componentsSeparatedByString:@",,"];
+        if (parts.count != 5) {
+            *error = colorSearchError(@"Each color should be \"red,,green,,blue,,dx,,dy\".");
+            return nil;
+        }
+        points[i] = (ZXColorPoint){parts[0].intValue, parts[1].intValue, parts[2].intValue, parts[3].intValue, parts[4].intValue};
+    }
+
+    CGImageRef screen = [Screen createScreenShotCGImageRef];
+    size_t width = 0, height = 0;
+    uint8_t *pixels = screen ? zxCopyPixels(screen, &width, &height) : NULL;
+    CGImageRelease(screen);
+    if (!pixels) {
+        *error = colorSearchError(@"Unable to capture the screen for the color search.");
+        return nil;
+    }
+    ZXColorHit hits[ZX_SEARCH_MAX_HITS];
+    int count = zxFindColors(pixels, (int)width, (int)height,
+                             (ZXSearchArea){data[1].intValue, data[2].intValue, data[3].intValue, data[4].intValue},
+                             points, pointCount, data[5].intValue, data[7].intValue,
+                             MIN(data[6].intValue, ZX_SEARCH_MAX_HITS), hits);
+    free(pixels);
+    NSMutableArray *found = [NSMutableArray array];
+    for (int i = 0; i < count; i++) [found addObject:[NSString stringWithFormat:@"%d,,%d", hits[i].x, hits[i].y]];
+    return [found componentsJoinedByString:@";;"];
+}
 
 NSDictionary* getRGBFromRawData(UInt8 *eventData, NSError **error)
 {
@@ -35,7 +80,9 @@ NSString* searchRGBFromRawData(UInt8 *eventData, NSError **error)
     NSArray *data = [[NSString stringWithFormat:@"%s", eventData] componentsSeparatedByString:@";;"];
     
     int searchType = [data[0] intValue];
-    
+
+    if (searchType == COLOR_SEARCHER_SEARCH_PATTERN) return searchColorPattern(data, error);
+
     if (searchType == COLOR_SEARCHER_SEARCH_SINGLE_POINT)
     {
         

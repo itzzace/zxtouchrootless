@@ -1,10 +1,12 @@
 #include "ScreenMatch.h"
-#include "TemplateMatch.h"
 #include "Screen.h"
+#import <UIKit/UIKit.h>
+#import "ScreenSearch.h"
+#import "ScreenPixels.h"
 
 CGRect screenMatchFromRawData(UInt8 *eventData, NSError **error)
 {
-    NSArray *data = [[NSString stringWithFormat:@"%s", eventData] componentsSeparatedByString:@";;"];
+    NSArray *data = [[NSString stringWithUTF8String:(const char *)eventData] componentsSeparatedByString:@";;"];
     NSString *templatePath = data[0];
     int maxTryTimes = 2;
     float acceptableValue = 0.8;
@@ -23,30 +25,82 @@ CGRect screenMatchFromRawData(UInt8 *eventData, NSError **error)
     return [ScreenMatch matchCurrentScreenWithTemplate:templatePath maxTryTimes:maxTryTimes acceptableValue:acceptableValue scaleRation:scaleRation error:error];
 }
 
-@implementation ScreenMatch
-
-+ (CGRect)matchCurrentScreenWithTemplate:(NSString*)templatePath maxTryTimes:(int)mtt acceptableValue:(float)av scaleRation:(float)sr error:(NSError**)err {
-    if (![[NSFileManager defaultManager] fileExistsAtPath:templatePath])
-    {
-        *err = [NSError errorWithDomain:@"com.zjx.zxtouchsp" code:999 userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"-1;;Template image not found for image matching. Template path: %@\r\n", templatePath]}];
-        return CGRect();
-    }
-    TemplateMatch *templateMatch = [[TemplateMatch alloc] init];
-    [templateMatch setAcceptableValue:av];
-    [templateMatch setMaxTryTimes:mtt];
-    [templateMatch setScaleRation:sr];
-    CGImageRef screen = [Screen createScreenShotCGImageRef];
-    if (!screen)
-    {
-        *err = [NSError errorWithDomain:@"com.zjx.zxtouchsp" code:999 userInfo:@{NSLocalizedDescriptionKey:@"-1;;Error happens when template matching. Screenshot is nil.\r\n"}];
-        NSLog(@"com.zjx.springboard: -1;;Error happens when template matching. Screenshot is nil.\r\n");
-        return CGRect();
-    }
-
-    CGRect result = [templateMatch templateMatchWithCGImage:screen templatePath:templatePath error:err];
-    CGImageRelease(screen);
-    return result;
+static NSError *imageSearchError(NSString *message) {
+    return [NSError errorWithDomain:@"com.zjx.zxtouchsp" code:999
+                           userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"-1;;%@\r\n", message]}];
 }
 
+// Returns the number of hits, or -1 with an error.
+static int findImageOnScreen(NSString *path, float threshold, double reach, int limit, ZXSearchArea area,
+                             ZXImageHit *hits, float *best, NSError **error)
+{
+    UIImage *file = [UIImage imageWithContentsOfFile:path];
+    if (!file.CGImage) {
+        BOOL exists = [[NSFileManager defaultManager] fileExistsAtPath:path];
+        *error = imageSearchError([NSString stringWithFormat:exists ? @"Not an image ZXTouch can open: %@" : @"Image not found: %@", path]);
+        return -1;
+    }
+    size_t width = 0, height = 0, imageWidth = 0, imageHeight = 0;
+    uint8_t *image = zxCopyPixels(file.CGImage, &imageWidth, &imageHeight);
+    CGImageRef screen = [Screen createScreenShotCGImageRef];
+    uint8_t *pixels = screen ? zxCopyPixels(screen, &width, &height) : NULL;
+    CGImageRelease(screen);
+    if (!image || !pixels) {
+        free(image);
+        free(pixels);
+        *error = imageSearchError(@"Unable to capture the screen for the image search.");
+        return -1;
+    }
+    int count = zxFindImage(pixels, (int)width, (int)height, area, image, (int)imageWidth, (int)imageHeight,
+                            threshold, reach, limit, hits, best);
+    free(image);
+    free(pixels);
+    if (count == ZX_SEARCH_FLAT_IMAGE) {
+        *error = imageSearchError(@"This image is all one color, so there is nothing to recognize. Use find_color instead.");
+        return -1;
+    }
+    if (count < 0) {
+        *error = imageSearchError(@"Not enough memory for the image search.");
+        return -1;
+    }
+    return count;
+}
+
+// path;;other sizes (0 or 1);;threshold;;limit;;x;;y;;width;;height
+NSString *screenMatchesFromRawData(UInt8 *eventData, NSError **error)
+{
+    NSArray<NSString *> *data = [[NSString stringWithUTF8String:(const char *)eventData] componentsSeparatedByString:@";;"];
+    if (data.count != 8) return nil;
+
+    float best = 0;
+    ZXImageHit hits[ZX_SEARCH_MAX_HITS];
+    int count = findImageOnScreen(data[0], data[2].floatValue, data[1].boolValue ? 1.6 : 1,
+                                  MIN(data[3].intValue, ZX_SEARCH_MAX_HITS),
+                                  (ZXSearchArea){data[4].intValue, data[5].intValue, data[6].intValue, data[7].intValue},
+                                  hits, &best, error);
+    if (count < 0) return nil;
+    NSMutableArray *found = [NSMutableArray array];
+    for (int i = 0; i < count; i++) {
+        [found addObject:[NSString stringWithFormat:@"%d,,%d,,%d,,%d,,%.3f", hits[i].x, hits[i].y, hits[i].width, hits[i].height, hits[i].score]];
+    }
+    return [found componentsJoinedByString:@";;"];
+}
+
+@implementation ScreenMatch
+
+// mtt and sr say how far the size may be off: each try goes one step further up and down.
++ (CGRect)matchCurrentScreenWithTemplate:(NSString*)templatePath maxTryTimes:(int)mtt acceptableValue:(float)av scaleRation:(float)sr error:(NSError**)err {
+    if (!(sr > 0.05f && sr < 1)) sr = 0.8f;
+    double reach = MIN(pow(1 / sr, MAX(0, MIN(mtt, 8))), 4);
+    float best = 0;
+    ZXImageHit hit;
+    int count = findImageOnScreen(templatePath, av, reach, 1, (ZXSearchArea){0, 0, 0, 0}, &hit, &best, err);
+    if (count < 0) return CGRectZero;
+    if (count == 0) {
+        *err = imageSearchError([NSString stringWithFormat:@"image_match: no match found (best score: %.3f, required: %.3f)", best, av]);
+        return CGRectZero;
+    }
+    return CGRectMake(hit.x, hit.y, hit.width, hit.height);
+}
 
 @end

@@ -200,6 +200,8 @@ server: 0\r\n                        (or -1;;<message>\r\n, then it disconnects)
 
 | Method | Status |
 |--------|--------|
+| `tap` / `swipe` | New, not tested on a device yet |
+| `find_image` / `find_color` / `find_text` and their `wait_for_` and `tap_` versions | New, not tested on a device yet |
 | `touch` / `touch_with_list` | Working |
 | `switch_to_app` | Working |
 | `show_alert_box` | Working |
@@ -218,6 +220,57 @@ server: 0\r\n                        (or -1;;<message>\r\n, then it disconnects)
 | `screenshot` | Working (direct in-memory JPEG over TCP) |
 | `open_video_stream` | Working (hardware H.264 Annex-B / MJPEG over dedicated TCP) |
 | `insert_text` / `show_keyboard` / `hide_keyboard` / `move_cursor` | Working (via appdelegate tweak) |
+
+---
+
+## Easy commands
+
+These cover what most scripts do. They wait, look and tap for you, and they use the same pixels as `touch()`, `screenshot()` and the Pick button in the panel.
+
+```python
+from zxtouch.client import zxtouch
+
+device = zxtouch("127.0.0.1")
+
+device.tap(390, 844)                            # tap a spot
+device.tap(390, 844, duration=1)                # press and hold for a second
+device.swipe(600, 2000, 600, 800)               # drag from one spot to another
+
+device.tap_text("Claim", timeout=10)            # wait up to 10 seconds for it, then tap it
+device.tap_image("button.png", timeout=10)      # button.png is next to your script
+
+if device.find_color("#ff3b30", region=(0, 0, 400, 200)):
+    print("There is a red badge")
+
+device.disconnect()
+```
+
+| Command | What it does |
+|---------|--------------|
+| `tap(x, y, duration=0.05, finger_index=1)` | Taps a spot |
+| `swipe(start_x, start_y, end_x, end_y, duration=0.3, finger_index=1)` | Drags from one spot to another |
+| `find_image(path, region=None, threshold=0.8, other_sizes=False)` | Finds an image |
+| `find_images(..., limit=20)` | Finds every copy of an image, best match first |
+| `find_color(color, also=(), region=None, tolerance=10)` | Finds a color, or a pattern of colors |
+| `find_colors(..., limit=20, spacing=10)` | Finds every spot with the color or pattern |
+| `find_text(text, region=None, exact=False, fast=False, languages=())` | Finds a line of text |
+| `wait_for_image` / `wait_for_color` / `wait_for_text` | Keep looking until it shows up. Add `timeout=10` and `interval=0.3` |
+| `tap_image` / `tap_color` / `tap_text` | Tap the middle of it. Add `timeout=10` to wait for it first |
+
+- Everything that finds something returns a `Match` with `x`, `y`, `width`, `height`, `center`, `score` and `text`, or `None` if it is not there. Real problems, like a missing image file, raise an error
+- A `region` is `(x, y, width, height)`. Searching a smaller part of the screen is faster
+- Colors can be `(255, 59, 48)` or `"#ff3b30"`. Each part can be off by `tolerance`
+- `find_image` also compares colors, so a red button and a blue one with the same icon are not mixed up. `other_sizes=True` finds larger and smaller versions too, but takes longer
+- `find_text` ignores capital letters. It returns the whole line, so `tap_text` taps the middle of that line
+
+A pattern is one color plus others at fixed distances from it. It is a quick way to recognize a button or icon without an image:
+
+```python
+# A red spot with white 20 pixels to the right of it and black 15 pixels below it
+spot = device.find_color("#ff3b30", also=[("#ffffff", 20, 0), ("#000000", 0, 15)])
+if spot:
+    device.tap(*spot.center)
+```
 
 ---
 
@@ -392,13 +445,13 @@ To set a time limit, send `TASK_RUN_SHELL_TIMEOUT` (`32<milliseconds>;;<command>
 
 ```python
 def image_match(template_path, acceptable_value=0.8, max_try_times=2, scaleRation=0.8):
-    """Match screen against a template image using normalized cross-correlation
+    """Find an image on the screen. find_image() is easier to use
 	
     Args:
     	template_path: absolute path to template image on device
     	acceptable_value: similarity threshold (0-1)
-    	scaleRation: scale factor per retry attempt
-    	max_try_times: max number of scale variants to try
+    	scaleRation: how much smaller and larger each try goes
+    	max_try_times: how many steps of size to try. 0 only looks for the exact size
         
     Returns:
         Result tuple. On success, result[1] is a dict: {"x", "y", "width", "height"}
@@ -406,7 +459,7 @@ def image_match(template_path, acceptable_value=0.8, max_try_times=2, scaleRatio
     """
 ```
 
-Implemented with `Accelerate.framework`, so OpenCV is not required.
+It uses the same search as `find_image()`, so it also compares colors. If a script depends on a low `acceptable_value`, check that the value still fits.
 
 ---
 

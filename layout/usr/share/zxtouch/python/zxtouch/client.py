@@ -9,10 +9,11 @@ from zxtouch import kbdtasktypes
 from zxtouch import deviceinfotasktypes
 from zxtouch import colorsearchtasktypes
 from zxtouch.auth import ZXTouchAuthError, authenticate
+from zxtouch.easy import EasyCommands, Match
 from zxtouch.video import VideoFrame, VideoProtocolError, VideoStream
 
 
-class zxtouch:
+class zxtouch(EasyCommands):
     def __init__(self, ip, port=6000, password=None):
         """Connect to ZXTouch.
 
@@ -566,7 +567,7 @@ class zxtouch:
         for raw_info in raw_info_list:
             if not raw_info:
                 continue
-            single_string_info = raw_info.split(",,")
+            single_string_info = raw_info.rsplit(",,", 4)  # the text itself can contain ",,"
             temp_dict = {"text": single_string_info[0], "x": single_string_info[1], "y": single_string_info[2],
                          "width": single_string_info[3], "height": single_string_info[4]}
             string_info_list.append(temp_dict)
