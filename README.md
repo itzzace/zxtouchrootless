@@ -607,10 +607,21 @@ Parameters:
 - `bitrate`: `100000`–`50000000` bps (`h264` only, default `4000000`)
 - `quality`: `1`–`100` (`mjpeg` only, default `75`)
 - `rotate`: `"auto"` (default — rotates on device into upright display coordinates matching `screenshot()` and `touch()`) or `"raw"` (encodes in raw display-surface orientation without recreating the encoder on rotation and reports `frame.rotation_cw` / `frame.rotation_degrees`)
+- `profile` (`h264` only, optional): `"auto"` (default, preserves legacy behavior), `"baseline"`, `"constrained_baseline"` (WebRTC / `aiortc`-compatible), `"main"`, `"high"`, or `"constrained_high"`. When explicitly requested, the encoder never silently switches to a different profile.
+- `llrc` (`h264` only, optional): `"auto"` (default), `"on"`, or `"off"` — controls `kVTVideoEncoderSpecification_EnableLowLatencyRateControl`
+- `ltr` (`h264` only, optional): `"auto"` (default), `"on"`, or `"off"` — controls `kVTCompressionPropertyKey_EnableLTR` (iOS 15+)
+- `refs` (`h264` only, optional): `"auto"` (default) or `1`–`8` — controls `kVTCompressionPropertyKey_ReferenceBufferCount` (iOS 16+)
+- `gop` (`h264` only, optional): `0` (default `fps * 2`) or `1`–`600` frames — controls `MaxKeyFrameInterval` and `MaxKeyFrameIntervalDuration`
+- `max_qp` (`h264` only, optional): `"auto"` (default) or `10`–`51` — controls `kVTCompressionPropertyKey_MaxAllowedFrameQP` (iOS 15+)
+- `vbr_peak` (`h264` only, optional): `"auto"` (default) or `100`–`300` (% of `bitrate` over a 1s `DataRateLimits` window)
+- `downsampling` (optional): `"auto"` (default), `"average"`, or `"decimate"` — controls `VTPixelTransferSession` downsampling mode (iOS 16+)
+- `caps` (optional): `0` (default) or `1` — opt-in capability advertisement in the acceptance reply (`caps=idr` for H.264, `caps=none` for MJPEG). Old agents reject `caps=1` during handshake with `-1;;Unknown video parameter: caps`, allowing clients to detect in-band IDR support before sending any bytes.
 
 Wire format (`TASK_VIDEO_STREAM = 31`, must be the first command on a dedicated TCP connection):
 
-- Handshake reply: `0;;video/h264;;1;;32;;<width>;;<height>;;<fps>;;<orientation>;;<rotation_cw>\r\n` (or `-1;;<message>\r\n` on error).
+- Handshake reply (default): `0;;video/h264;;1;;32;;<width>;;<height>;;<fps>;;<orientation>;;<rotation_cw>\r\n` (or `-1;;<message>\r\n` on error).
+- Handshake reply when `caps=1` is requested: `0;;video/h264;;1;;32;;<width>;;<height>;;<fps>;;<orientation>;;<rotation_cw>;;caps=idr\r\n`.
+- In-band control (when `caps=idr` is advertised): client may send `IDR\r\n` on the active video socket to request an immediate rate-limited (250 ms) IDR frame without restarting the session. Any unrecognized bytes or buffer overflow (> 64 bytes) closes the connection.
 - Each frame: 32-byte big-endian `ZXVF` header (`!4sBBHHHBBBBQII`: magic, version, flags, header size, width, height, orientation, codec, `rotation_cw`, reserved, `pts_us`, `payload_length`, sequence) followed by `payload_length` bytes. Close the socket to stop streaming.
 
 ---

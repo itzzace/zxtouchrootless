@@ -64,6 +64,18 @@ class VideoFrame(NamedTuple):
         return (self.rotation_cw & 3) * 90
 
 
+_VALID_H264_PROFILES = (
+    "auto",
+    "baseline",
+    "constrained_baseline",
+    "main",
+    "high",
+    "constrained_high",
+)
+_VALID_TRISTATE = ("auto", "on", "off")
+_VALID_DOWNSAMPLING = ("auto", "average", "decimate")
+
+
 def build_video_stream_request(
     *,
     codec="h264",
@@ -72,6 +84,15 @@ def build_video_stream_request(
     bitrate=None,
     quality=None,
     rotate="auto",
+    profile=None,
+    llrc=None,
+    ltr=None,
+    refs=None,
+    gop=None,
+    max_qp=None,
+    vbr_peak=None,
+    downsampling=None,
+    caps=False,
 ) -> bytes:
     if codec not in _CODEC_BY_NAME:
         raise ValueError("codec must be 'h264' or 'mjpeg'")
@@ -80,8 +101,11 @@ def build_video_stream_request(
 
     if codec == "h264" and quality is not None:
         raise ValueError("quality is only supported for mjpeg streams")
-    if codec == "mjpeg" and bitrate is not None:
-        raise ValueError("bitrate is only supported for h264 streams")
+    if codec == "mjpeg":
+        if bitrate is not None:
+            raise ValueError("bitrate is only supported for h264 streams")
+        if any(x is not None for x in (profile, llrc, ltr, refs, gop, max_qp, vbr_peak)):
+            raise ValueError("H.264 encoder options are only supported for h264 streams")
 
     if fps is None:
         fps = 30 if codec == "h264" else 15
@@ -111,6 +135,58 @@ def build_video_stream_request(
             raise ValueError("quality must be an integer between 1 and 100")
         params.append("quality={}".format(quality))
 
+    if profile is not None:
+        if profile not in _VALID_H264_PROFILES:
+            raise ValueError("profile must be one of {}".format(", ".join(_VALID_H264_PROFILES)))
+        params.append("profile={}".format(profile))
+
+    if llrc is not None:
+        if llrc not in _VALID_TRISTATE:
+            raise ValueError("llrc must be 'auto', 'on', or 'off'")
+        params.append("llrc={}".format(llrc))
+
+    if ltr is not None:
+        if ltr not in _VALID_TRISTATE:
+            raise ValueError("ltr must be 'auto', 'on', or 'off'")
+        params.append("ltr={}".format(ltr))
+
+    if refs is not None:
+        if refs == "auto":
+            params.append("refs=auto")
+        elif isinstance(refs, int) and not isinstance(refs, bool) and (1 <= refs <= 8):
+            params.append("refs={}".format(refs))
+        else:
+            raise ValueError("refs must be 'auto' or an integer between 1 and 8")
+
+    if gop is not None:
+        if not isinstance(gop, int) or isinstance(gop, bool) or not (0 <= gop <= 600):
+            raise ValueError("gop must be an integer between 0 and 600")
+        params.append("gop={}".format(gop))
+
+    if max_qp is not None:
+        if max_qp == "auto":
+            params.append("max_qp=auto")
+        elif isinstance(max_qp, int) and not isinstance(max_qp, bool) and (10 <= max_qp <= 51):
+            params.append("max_qp={}".format(max_qp))
+        else:
+            raise ValueError("max_qp must be 'auto' or an integer between 10 and 51")
+
+    if vbr_peak is not None:
+        if vbr_peak == "auto":
+            params.append("vbr_peak=auto")
+        elif isinstance(vbr_peak, int) and not isinstance(vbr_peak, bool) and (100 <= vbr_peak <= 300):
+            params.append("vbr_peak={}".format(vbr_peak))
+        else:
+            raise ValueError("vbr_peak must be 'auto' or an integer between 100 and 300")
+
+    if downsampling is not None:
+        if downsampling not in _VALID_DOWNSAMPLING:
+            raise ValueError("downsampling must be 'auto', 'average', or 'decimate'")
+        params.append("downsampling={}".format(downsampling))
+
+    if caps:
+        params.append("caps=1")
+
     return datahandler.format_socket_data(tasktypes.TASK_VIDEO_STREAM, *params)
 
 
@@ -128,6 +204,7 @@ class VideoStream:
         orientation: int,
         rotation_cw: int,
         initial_buffer: bytearray,
+        capabilities=(),
     ):
         self._sock = sock
         self._buf = initial_buffer
@@ -141,6 +218,19 @@ class VideoStream:
         self.fps = fps
         self.orientation = orientation
         self.rotation_cw = rotation_cw
+        self.capabilities = frozenset(capabilities)
+
+    @property
+    def supports_inband_idr(self) -> bool:
+        return "idr" in self.capabilities
+
+    def request_idr(self) -> None:
+        """Request an immediate IDR frame in-band on the active stream socket."""
+        if self._closed:
+            raise RuntimeError("Video stream is closed")
+        if not self.supports_inband_idr:
+            raise RuntimeError("Server did not advertise in-band IDR capability (open with caps=True)")
+        self._sock.sendall(b"IDR\r\n")
 
     @classmethod
     def open(
@@ -154,6 +244,15 @@ class VideoStream:
         bitrate=None,
         quality=None,
         rotate: str = "auto",
+        profile=None,
+        llrc=None,
+        ltr=None,
+        refs=None,
+        gop=None,
+        max_qp=None,
+        vbr_peak=None,
+        downsampling=None,
+        caps: bool = False,
         timeout: float = 5.0,
     ) -> "VideoStream":
         request = build_video_stream_request(
@@ -163,6 +262,15 @@ class VideoStream:
             bitrate=bitrate,
             quality=quality,
             rotate=rotate,
+            profile=profile,
+            llrc=llrc,
+            ltr=ltr,
+            refs=refs,
+            gop=gop,
+            max_qp=max_qp,
+            vbr_peak=vbr_peak,
+            downsampling=downsampling,
+            caps=caps,
         )
         sock = socket.create_connection((str(host), int(port)), timeout=timeout)
         buf = bytearray()
@@ -171,7 +279,7 @@ class VideoStream:
             sock.sendall(request)
             line = cls._recv_acceptance_line(sock, buf)
             expected_mime = _CODEC_BY_NAME[codec][1]
-            width, height, negotiated_fps, orientation, rotation_cw = cls._parse_acceptance_line(
+            width, height, negotiated_fps, orientation, rotation_cw, capabilities = cls._parse_acceptance_line(
                 line, expected_mime
             )
             return cls(
@@ -183,6 +291,7 @@ class VideoStream:
                 orientation=orientation,
                 rotation_cw=rotation_cw,
                 initial_buffer=buf,
+                capabilities=capabilities,
             )
         except Exception:
             try:
@@ -220,7 +329,7 @@ class VideoStream:
                 error_message = fields[1].decode("utf-8", errors="replace")
             raise RuntimeError("ZXTouch video stream failed: {}".format(error_message))
 
-        if len(fields) != 9:
+        if len(fields) not in (9, 10):
             raise VideoProtocolError("Malformed ZXTouch video acceptance header")
 
         try:
@@ -232,6 +341,14 @@ class VideoStream:
             fps = int(fields[6].decode("ascii"))
             orientation = int(fields[7].decode("ascii"))
             rotation_cw = int(fields[8].decode("ascii"))
+            capabilities = ()
+            if len(fields) == 10:
+                caps_field = fields[9].decode("ascii")
+                if not caps_field.startswith("caps="):
+                    raise VideoProtocolError("Malformed ZXTouch video capabilities field")
+                raw_caps = caps_field[5:]
+                if raw_caps and raw_caps != "none":
+                    capabilities = tuple(c for c in raw_caps.split(",") if c)
         except (UnicodeDecodeError, ValueError) as error:
             raise VideoProtocolError("Malformed ZXTouch video acceptance header") from error
 
@@ -250,7 +367,7 @@ class VideoStream:
         if not (0 <= rotation_cw <= 3):
             raise VideoProtocolError("Invalid initial rotation_cw: {}".format(rotation_cw))
 
-        return width, height, fps, orientation, rotation_cw
+        return width, height, fps, orientation, rotation_cw, capabilities
 
     def _recv_exact(self, size: int, *, allow_clean_eof: bool = False, what: str = "video frame"):
         if size < 0:

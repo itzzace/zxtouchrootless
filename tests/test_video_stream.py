@@ -1,8 +1,11 @@
 import io
 import os
+import shutil
 import socket
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -433,6 +436,115 @@ class VideoStreamProtocolTests(unittest.TestCase):
                 stream.read_frame()
             self.assertTrue(video_sock.closed)
             self.assertIsNone(stream.read_frame())
+
+    def test_extended_h264_request_bytes_and_validation(self):
+        req = build_video_stream_request(
+            codec="h264",
+            fps=60,
+            max_dim=1080,
+            bitrate=12_000_000,
+            rotate="auto",
+            profile="constrained_baseline",
+            llrc="on",
+            ltr="off",
+            refs=1,
+            gop=120,
+            max_qp=34,
+            vbr_peak=150,
+            downsampling="average",
+            caps=True,
+        )
+        self.assertEqual(
+            req,
+            b"31v=1;;codec=h264;;fps=60;;max_dim=1080;;rotate=auto;;bitrate=12000000"
+            b";;profile=constrained_baseline;;llrc=on;;ltr=off;;refs=1;;gop=120"
+            b";;max_qp=34;;vbr_peak=150;;downsampling=average;;caps=1\r\n",
+        )
+
+        # 'auto' string values accepted for refs, max_qp, vbr_peak
+        req_auto = build_video_stream_request(
+            codec="h264",
+            profile="high",
+            llrc="off",
+            ltr="off",
+            refs="auto",
+            max_qp="auto",
+            vbr_peak="auto",
+            downsampling="auto",
+        )
+        self.assertIn(b";;refs=auto;;max_qp=auto;;vbr_peak=auto;;downsampling=auto\r\n", req_auto)
+
+        # Invalid values rejected
+        for bad_kwargs in (
+            {"profile": "extended"},
+            {"llrc": "yes"},
+            {"ltr": "1"},
+            {"refs": 0},
+            {"refs": 9},
+            {"refs": True},
+            {"gop": -1},
+            {"gop": 601},
+            {"max_qp": 9},
+            {"max_qp": 52},
+            {"vbr_peak": 99},
+            {"vbr_peak": 301},
+            {"downsampling": "bilinear"},
+            {"codec": "mjpeg", "profile": "high"},
+            {"codec": "mjpeg", "llrc": "off"},
+            {"codec": "mjpeg", "ltr": "off"},
+            {"codec": "mjpeg", "refs": 1},
+            {"codec": "mjpeg", "gop": 60},
+            {"codec": "mjpeg", "max_qp": 30},
+            {"codec": "mjpeg", "vbr_peak": 150},
+        ):
+            with self.assertRaises(ValueError, msg=str(bad_kwargs)):
+                build_video_stream_request(**bad_kwargs)
+
+    def test_caps_negotiation_and_inband_idr(self):
+        # 10-field acceptance header with caps=idr
+        video_sock = ChunkedVideoSocket([
+            b"0;;video/h264;;1;;32;;606;;1080;;60;;1;;0;;caps=idr\r\n",
+            make_frame(b"\x00\x00\x00\x01\x65idr", width=606, height=1080, sequence=0),
+        ])
+        with mock.patch("socket.create_connection", return_value=video_sock):
+            with VideoStream.open("127.0.0.1", fps=60, max_dim=1080, caps=True) as stream:
+                self.assertTrue(stream.supports_inband_idr)
+                self.assertEqual(stream.capabilities, frozenset({"idr"}))
+                stream.request_idr()
+                frame = stream.read_frame()
+                self.assertEqual(frame.width, 606)
+        self.assertEqual(video_sock.sent[-1], b"IDR\r\n")
+
+        # Legacy 9-field acceptance header -> request_idr refuses to send
+        legacy_sock = ChunkedVideoSocket([
+            b"0;;video/h264;;1;;32;;606;;1080;;60;;1;;0\r\n",
+        ])
+        with mock.patch("socket.create_connection", return_value=legacy_sock):
+            with VideoStream.open("127.0.0.1", fps=60, max_dim=1080) as stream:
+                self.assertFalse(stream.supports_inband_idr)
+                with self.assertRaises(RuntimeError):
+                    stream.request_idr()
+        self.assertEqual(len(legacy_sock.sent), 1)
+
+        # MJPEG caps=none -> supports_inband_idr is False
+        mjpeg_sock = ChunkedVideoSocket([
+            b"0;;video/mjpeg;;1;;32;;442;;960;;15;;1;;0;;caps=none\r\n",
+        ])
+        with mock.patch("socket.create_connection", return_value=mjpeg_sock):
+            with VideoStream.open("127.0.0.1", codec="mjpeg", caps=True) as stream:
+                self.assertFalse(stream.supports_inband_idr)
+                self.assertEqual(stream.capabilities, frozenset())
+
+    def test_native_profile_and_sps_check(self):
+        compiler = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
+        if not compiler:
+            self.skipTest("C compiler unavailable")
+        src = os.path.join(os.path.dirname(__file__), "video_profile_check.c")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            binary = os.path.join(tmpdir, "video_profile_check")
+            subprocess.run([compiler, "-std=c99", "-Wall", "-Wextra", "-Werror", src, "-o", binary], check=True)
+            res = subprocess.run([binary], check=True, capture_output=True, text=True)
+            self.assertIn("video_profile_check: OK", res.stdout)
 
 
 if __name__ == "__main__":

@@ -98,6 +98,15 @@ class zxtouch:
         bitrate=None,
         quality=None,
         rotate="auto",
+        profile=None,
+        llrc=None,
+        ltr=None,
+        refs=None,
+        gop=None,
+        max_qp=None,
+        vbr_peak=None,
+        downsampling=None,
+        caps=False,
         timeout=5.0,
     ) -> VideoStream:
         """Open a dedicated TCP connection streaming framed H.264 Annex-B or MJPEG video."""
@@ -115,6 +124,15 @@ class zxtouch:
             bitrate=bitrate,
             quality=quality,
             rotate=rotate,
+            profile=profile,
+            llrc=llrc,
+            ltr=ltr,
+            refs=refs,
+            gop=gop,
+            max_qp=max_qp,
+            vbr_peak=vbr_peak,
+            downsampling=downsampling,
+            caps=caps,
             timeout=timeout,
         )
 

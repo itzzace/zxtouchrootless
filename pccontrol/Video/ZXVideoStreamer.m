@@ -22,6 +22,7 @@ static double zxStreamerNowSec(void)
                   rawArgsLength:(size_t)rawArgsLength
            closeConnectionBlock:(dispatch_block_t)closeConnectionBlock
                 fdReleasedBlock:(dispatch_block_t)fdReleasedBlock
+                requestIDRBlock:(dispatch_block_t *)outRequestIDRBlock
                    errorMessage:(NSString **)outErrorMessage;
 @end
 
@@ -33,6 +34,7 @@ static double zxStreamerNowSec(void)
     ZXCaptureEngine *_captureEngine;
     ZXVideoEncoder *_encoder;
     uint64_t _pipelineGeneration;
+    uint64_t _deferredIDRToken;
     double _lastForcedIDRSec;
     BOOL _deferredIDRScheduled;
 
@@ -144,6 +146,7 @@ static double zxStreamerNowSec(void)
         return;
     }
     _pipelineGeneration += 1;
+    _deferredIDRToken += 1;
     _deferredIDRScheduled = NO;
     if (_captureEngine) {
         [_captureEngine stop];
@@ -170,34 +173,53 @@ static double zxStreamerNowSec(void)
     });
 }
 
+- (void)scheduleDeferredIDRLockedForGeneration:(uint64_t)generation delaySec:(double)delaySec
+{
+    if (delaySec < 0.01) delaySec = 0.01;
+    _deferredIDRScheduled = YES;
+    _deferredIDRToken += 1;
+    uint64_t token = _deferredIDRToken;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delaySec * (double)NSEC_PER_SEC)),
+                   _controlQueue,
+                   ^{
+        ZXVideoStreamer *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (strongSelf->_deferredIDRToken != token ||
+            strongSelf->_pipelineGeneration != generation ||
+            !strongSelf->_encoder ||
+            strongSelf->_subscribers.count == 0) {
+            return;
+        }
+        double now = zxStreamerNowSec();
+        double elapsed = now - strongSelf->_lastForcedIDRSec;
+        if (elapsed < kZXMinForcedIDRIntervalSec) {
+            [strongSelf scheduleDeferredIDRLockedForGeneration:generation
+                                                      delaySec:(kZXMinForcedIDRIntervalSec - elapsed)];
+            return;
+        }
+        strongSelf->_deferredIDRScheduled = NO;
+        strongSelf->_lastForcedIDRSec = now;
+        [strongSelf->_encoder requestKeyFrame];
+    });
+}
+
 - (void)requestCoalescedIDRForce:(BOOL)immediate generation:(uint64_t)generation
 {
     dispatch_async(_controlQueue, ^{
-        if (!_encoder || generation != _pipelineGeneration) return;
+        if (!_encoder || generation != _pipelineGeneration || _subscribers.count == 0) return;
         double now = zxStreamerNowSec();
         double elapsed = now - _lastForcedIDRSec;
         if (immediate || elapsed >= kZXMinForcedIDRIntervalSec) {
             _lastForcedIDRSec = now;
             _deferredIDRScheduled = NO;
+            _deferredIDRToken += 1; // Invalidate any pending deferred timer
             [_encoder requestKeyFrame];
             return;
         }
         if (!_deferredIDRScheduled) {
-            _deferredIDRScheduled = YES;
-            double delaySec = kZXMinForcedIDRIntervalSec - elapsed;
-            if (delaySec < 0.01) delaySec = 0.01;
-            __weak typeof(self) weakSelf = self;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delaySec * (double)NSEC_PER_SEC)),
-                           _controlQueue,
-                           ^{
-                ZXVideoStreamer *strongSelf = weakSelf;
-                if (!strongSelf) return;
-                strongSelf->_deferredIDRScheduled = NO;
-                if (strongSelf->_encoder && strongSelf->_pipelineGeneration == generation && strongSelf->_subscribers.count > 0) {
-                    strongSelf->_lastForcedIDRSec = zxStreamerNowSec();
-                    [strongSelf->_encoder requestKeyFrame];
-                }
-            });
+            [self scheduleDeferredIDRLockedForGeneration:generation
+                                                delaySec:(kZXMinForcedIDRIntervalSec - elapsed)];
         }
     });
 }
@@ -207,6 +229,7 @@ static double zxStreamerNowSec(void)
                   rawArgsLength:(size_t)rawArgsLength
            closeConnectionBlock:(dispatch_block_t)closeConnectionBlock
                 fdReleasedBlock:(dispatch_block_t)fdReleasedBlock
+                requestIDRBlock:(dispatch_block_t *)outRequestIDRBlock
                    errorMessage:(NSString **)outErrorMessage
 {
     ZXVideoStreamConfig cfg;
@@ -225,6 +248,7 @@ static double zxStreamerNowSec(void)
     }
 
     __block dispatch_block_t cancelBlock = nil;
+    __block dispatch_block_t clientIDRBlock = nil;
     __block NSString *subscribeError = nil;
 
     dispatch_sync(_controlQueue, ^{
@@ -245,9 +269,20 @@ static double zxStreamerNowSec(void)
                                                                 frameHandler:^(ZXEncodedVideoFrame *frame) {
                 [weakSelf fanoutEncodedFrame:frame generation:pipelineGen];
             }];
-            if (!encoder || ![encoder prepareForSnapshot:snapshot]) {
+            encoder.onFatalError = ^(NSString *fatalMsg) {
+                NSLog(@"### ZXVideoStreamer closing active stream due to encoder fatal error: %@", fatalMsg);
+                ZXVideoStreamer *strongSelf = weakSelf;
+                if (!strongSelf) return;
+                dispatch_async(strongSelf->_controlQueue, ^{
+                    if (strongSelf->_pipelineGeneration == pipelineGen) {
+                        [strongSelf disconnectAllSubscribersLocked];
+                    }
+                });
+            };
+            NSString *encoderErr = nil;
+            if (!encoder || ![encoder prepareForSnapshot:snapshot errorMessage:&encoderErr]) {
                 [encoder invalidate];
-                subscribeError = @"Video encoder unavailable";
+                subscribeError = encoderErr ?: @"Video encoder unavailable";
                 return;
             }
 
@@ -266,6 +301,9 @@ static double zxStreamerNowSec(void)
                 subscribeError = @"Unable to initialize video capture engine";
                 return;
             }
+            engine.onDropBlock = ^(BOOL isCapturePool) {
+                [encoder recordDrop:isCapturePool ? ZXVideoDropCapturePool : ZXVideoDropGeometryTransition];
+            };
 
             _encoder = encoder;
             _captureEngine = engine;
@@ -275,6 +313,7 @@ static double zxStreamerNowSec(void)
         }
 
         uint64_t activeGen = _pipelineGeneration;
+        ZXVideoEncoder *activeEncoder = _encoder;
         int outW = 0;
         int outH = 0;
         uint8_t rotationCW = 0;
@@ -299,6 +338,7 @@ static double zxStreamerNowSec(void)
                                                             codec:cfg.codec
                                                  acceptanceHeader:acceptHeader
                                                    requestIDRBlock:^{
+            [activeEncoder recordDrop:ZXVideoDropTCPBackpressure];
             [weakSelf requestCoalescedIDRForce:NO generation:activeGen];
         }
                                                      onCloseBlock:^{
@@ -331,7 +371,17 @@ static double zxStreamerNowSec(void)
         }
         // Immediately request an IDR so the joining viewer starts decoding right away.
         _lastForcedIDRSec = zxStreamerNowSec();
+        _deferredIDRScheduled = NO;
+        _deferredIDRToken += 1; // Invalidate any pending deferred timer
         [_encoder requestKeyFrame];
+
+        if (cfg.codec == ZXVideoCodecH264) {
+            clientIDRBlock = ^{
+                [weakSelf requestCoalescedIDRForce:NO generation:activeGen];
+            };
+        } else {
+            clientIDRBlock = ^{};
+        }
 
         cancelBlock = ^{
             [sink close];
@@ -341,6 +391,9 @@ static double zxStreamerNowSec(void)
     if (subscribeError) {
         if (outErrorMessage) *outErrorMessage = subscribeError;
         return nil;
+    }
+    if (outRequestIDRBlock) {
+        *outRequestIDRBlock = clientIDRBlock;
     }
     return cancelBlock;
 }
@@ -352,6 +405,7 @@ dispatch_block_t zxVideoSubscribeTCPClient(int fd,
                                            size_t rawArgsLength,
                                            dispatch_block_t closeConnectionBlock,
                                            dispatch_block_t fdReleasedBlock,
+                                           dispatch_block_t *outRequestIDRBlock,
                                            NSString **outErrorMessage)
 {
     return [[ZXVideoStreamer sharedStreamer] subscribeFD:fd
@@ -359,5 +413,6 @@ dispatch_block_t zxVideoSubscribeTCPClient(int fd,
                                            rawArgsLength:rawArgsLength
                                     closeConnectionBlock:closeConnectionBlock
                                          fdReleasedBlock:fdReleasedBlock
+                                         requestIDRBlock:outRequestIDRBlock
                                             errorMessage:outErrorMessage];
 }

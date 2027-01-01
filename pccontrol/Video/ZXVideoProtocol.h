@@ -22,6 +22,27 @@ typedef NS_ENUM(uint8_t, ZXVideoRotateMode) {
     ZXVideoRotateRaw = 1,  // Keep raw hardware surface orientation + send rotation_cw
 };
 
+typedef NS_ENUM(uint8_t, ZXVideoH264Profile) {
+    ZXVideoH264ProfileAuto = 0,
+    ZXVideoH264ProfileBaseline = 1,
+    ZXVideoH264ProfileConstrainedBaseline = 2,
+    ZXVideoH264ProfileMain = 3,
+    ZXVideoH264ProfileHigh = 4,
+    ZXVideoH264ProfileConstrainedHigh = 5,
+};
+
+typedef NS_ENUM(uint8_t, ZXVideoTriState) {
+    ZXVideoTriStateAuto = 0,
+    ZXVideoTriStateOff = 1,
+    ZXVideoTriStateOn = 2,
+};
+
+typedef NS_ENUM(uint8_t, ZXVideoDownsamplingMode) {
+    ZXVideoDownsamplingAuto = 0,
+    ZXVideoDownsamplingAverage = 1,
+    ZXVideoDownsamplingDecimate = 2,
+};
+
 typedef NS_OPTIONS(uint8_t, ZXVideoFrameFlags) {
     ZXVideoFrameFlagKeyframe = 0x01,
     ZXVideoFrameFlagConfig = 0x02,
@@ -37,11 +58,27 @@ typedef struct {
     int maxDim;
     int bitrate;
     int quality;
+
+    // H.264 VideoToolbox options (0 = auto / preserve legacy defaults)
+    ZXVideoH264Profile profile;
+    ZXVideoTriState lowLatencyRateControl; // llrc=auto|on|off
+    ZXVideoTriState enableLTR;             // ltr=auto|on|off
+    int referenceBufferCount;              // refs=auto (0) or 1..8
+    int gop;                               // gop=0 (auto: fps*2) or 1..600 frames
+    int maxQP;                             // max_qp=auto (0) or 10..51
+    int vbrPeakPercent;                    // vbr_peak=auto (0) or 100..300
+    ZXVideoDownsamplingMode downsampling;  // downsampling=auto|average|decimate
+
+    // Per-subscriber handshake option (does not affect encoder equality)
+    BOOL requestCaps;                      // caps=1 -> append 10th field "caps=..."
 } ZXVideoStreamConfig;
 
 BOOL zxVideoParseRequest(const char *rawArgs, size_t rawArgsLength, ZXVideoStreamConfig *outConfig, NSString **outError);
 BOOL zxVideoConfigEqual(const ZXVideoStreamConfig *a, const ZXVideoStreamConfig *b);
 NSString *zxVideoMimeType(ZXVideoCodec codec);
+const char *zxVideoH264ProfileName(ZXVideoH264Profile profile);
+const char *zxVideoTriStateName(ZXVideoTriState state);
+const char *zxVideoDownsamplingName(ZXVideoDownsamplingMode mode);
 NSData *zxVideoAcceptanceHeaderData(const ZXVideoStreamConfig *config,
                                     int width,
                                     int height,
