@@ -9,6 +9,7 @@
 
 CFRunLoopRef recordRunLoop = NULL;
 static Boolean isRecording = false;
+static CFAbsoluteTime recordingStartedAt = 0;
 extern NSString *documentPath;
 static NSFileHandle *scriptRecordingFileHandle = NULL;
 static IOHIDEventSystemClientRef ioHIDEventSystemForRecording = NULL;
@@ -110,6 +111,7 @@ void startRecording(CFWriteStreamRef requestClient, NSError **error)
             CFRelease(requestClient);
         }
 
+        recordingStartedAt = CFAbsoluteTimeGetCurrent();
         isRecording = true;
 
         // show indicator
@@ -297,4 +299,9 @@ void stopRecording()
 Boolean isRecordingStart()
 {
     return isRecording;
+}
+
+CFAbsoluteTime recordingStartTime()
+{
+    return recordingStartedAt;
 }

@@ -106,10 +106,10 @@ After installation the tweak listens on port 6000. Send commands in the defined 
 
 Double-click volume down to open or close the panel.
 
-- Tap a script to run it immediately
-- Open the settings popup first to set repeat count, speed, and interval before running
-- REC starts a touch recording
-- STOP ends whichever is running, a recording or a script
+- Tap a script to run it once
+- Tap ••• next to a script to choose how many times it runs, how long it waits between runs and, for recordings, how fast it plays
+- The button at the top records, saves the recording, or stops the script that is running
+- Drag the top of the panel to move it
 - Settings, then Dark Mode, toggles the dark theme for both the app and the panel
 
 ### Scripts and examples

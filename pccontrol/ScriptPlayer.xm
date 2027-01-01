@@ -200,11 +200,9 @@ static NSString *ZXPythonModulePath(void)
 }
 
 - (NSString*)getCurrentBundlePath {
-    if (!scriptBundlePath)
-    {
-        return @"";
+    @synchronized (self) {
+        return scriptBundlePath ?: @"";
     }
-    return scriptBundlePath;
 }
 
 - (void)setPath:(NSString*)path {
@@ -213,7 +211,9 @@ static NSString *ZXPythonModulePath(void)
         NSLog(@"com.zjx.springboard: cannot change script path because a script is playing.");
         return;
     }
-    scriptBundlePath = path;
+    @synchronized (self) {
+        scriptBundlePath = path;
+    }
 }
 
 - (void)setRepeatTime:(int)rt {
@@ -570,7 +570,9 @@ static NSString *ZXPythonModulePath(void)
     repeatTime = 0;
     interval = 0.0f;
     speed = 1.0f;
-    scriptBundlePath = nil;
+    @synchronized (self) {
+        scriptBundlePath = nil;
+    }
     isPlaying = false;
     currentScriptType = -1;
     //scriptPlayForceStop = false;

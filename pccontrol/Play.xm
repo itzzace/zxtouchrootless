@@ -92,6 +92,11 @@ BOOL isScriptPlaying()
     return scriptPlayer && [scriptPlayer isPlaying];
 }
 
+NSString *currentScriptPath()
+{
+    return [scriptPlayer getCurrentBundlePath];
+}
+
 void playHasStoppedCallBack()
 {
     // Users can turn the "Script Finished" popup off in the app's settings
