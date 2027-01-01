@@ -30,6 +30,8 @@
 #define TASK_VIDEO_STREAM 31
 // <timeout ms>;;<command>, otherwise the same as TASK_RUN_SHELL.
 #define TASK_RUN_SHELL_TIMEOUT 32
+// Password check, handled in SocketServer.xm before anything else. See RemoteAuth.h.
+#define TASK_AUTH 33
 
 
 // Used only by zxtouch-runner on its own connection. See Runner.h.

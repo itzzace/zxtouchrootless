@@ -148,14 +148,41 @@ Open Settings, then Automation, in the app to assign actions to button click pat
 
 On an iOS device, the ZXTouch Python module installs with the `.deb`.
 
-On a computer, for remote control, copy the `zxtouch` folder from [`layout/usr/lib/python3.7/site-packages`](https://github.com/xuan32546/IOS13-SimulateTouch/tree/0.0.6/layout/usr/lib/python3.7/site-packages) to your Python `site-packages` directory.
+On a computer, for remote control, copy the `zxtouch` folder from [`layout/usr/share/zxtouch/python`](layout/usr/share/zxtouch/python) next to your script, or into your Python `site-packages` directory. Use the copy from the same version as the one on your device.
 
 ### Create a ZXTouch instance
 
 ```python
 from zxtouch.client import zxtouch
-device = zxtouch("127.0.0.1")  # use device IP for remote control
+device = zxtouch("127.0.0.1")
 ```
+
+### Control it from a computer
+
+Scripts on the device can always connect. Other devices cannot until you turn it on:
+
+1. In the app, open Settings and turn on Remote Control.
+2. Tap Password to copy it, change it, or make a new random one.
+3. Pass it to the client:
+
+```python
+device = zxtouch("192.168.1.5", password="k7mp-x2qd-9fha")
+```
+
+The password can be anything you like. Leave it blank for none, in which case anyone on your Wi-Fi can control the device. Changing it, or turning Remote Control off, disconnects everyone who is connected from another device.
+
+The password is not sent over the network, but the commands after it are not encrypted. Someone who records a login can also try to guess a short password, so use a long one on networks you do not trust.
+
+If you wrote your own client, log in before the first command on every connection, including video streams:
+
+```text
+client: 33\r\n
+server: 0;;challenge;;<nonce>\r\n    (or 0;;ready\r\n if there is no password)
+client: 33<proof>\r\n
+server: 0\r\n                        (or -1;;<message>\r\n, then it disconnects)
+```
+
+`proof` is the lowercase hex HMAC-SHA256 of `zxtouch-auth:<nonce>`, with the password as the key.
 
 ---
 
@@ -567,7 +594,7 @@ from io import BytesIO
 from PIL import Image
 from zxtouch.client import zxtouch
 
-device = zxtouch("192.168.2.86")
+device = zxtouch("192.168.1.5", password="k7mp-x2qd-9fha")
 
 data = device.screenshot()
 

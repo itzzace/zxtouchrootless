@@ -3,6 +3,7 @@ import struct
 from typing import NamedTuple
 
 from zxtouch import datahandler, tasktypes
+from zxtouch.auth import authenticate
 
 
 VIDEO_MAGIC = b"ZXVF"
@@ -155,6 +156,7 @@ class VideoStream:
         quality=None,
         rotate: str = "auto",
         timeout: float = 5.0,
+        password=None,
     ) -> "VideoStream":
         request = build_video_stream_request(
             codec=codec,
@@ -168,6 +170,7 @@ class VideoStream:
         buf = bytearray()
         try:
             sock.settimeout(timeout)
+            authenticate(sock, host, password, timeout)
             sock.sendall(request)
             line = cls._recv_acceptance_line(sock, buf)
             expected_mime = _CODEC_BY_NAME[codec][1]

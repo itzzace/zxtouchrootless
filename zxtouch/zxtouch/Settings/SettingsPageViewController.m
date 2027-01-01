@@ -23,6 +23,7 @@
 #import "Config.h"
 #import "ConfigManager.h"
 #import "RemoteDashboardServer.h"
+#import "RemoteControlSettings.h"
 
 #define SETTING_CELL_SWITCH 0
 #define SETTING_CELL_ENTRY 1
@@ -144,6 +145,8 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 
 - (NSString *)iconNameForCellTitle:(NSString *)title {
     if ([title containsString:@"Web"]) return @"globe";
+    if ([title isEqualToString:@"Remote Control"]) return @"antenna.radiowaves.left.and.right";
+    if ([title isEqualToString:@"Password"]) return @"key";
     if ([title containsString:@"Touch"]) return @"hand.tap";
     if ([title containsString:@"Double-click"]) return @"bolt.badge.clock";
     if ([title containsString:@"Volume"]) return @"speaker.wave.2";
@@ -170,6 +173,22 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
             @"title": @"Dashboard URL",
             @"secondary_title": @"Tap to view and copy",
             @"row_click_handler": NSStringFromSelector(@selector(handleDashboardURLTap:))
+        }];
+    }
+    BOOL remoteControl = ZXRemoteControlIsEnabled();
+    [cells addObject:@{
+        @"type": @(SETTING_CELL_SWITCH),
+        @"title": @"Remote Control",
+        @"switch_click_handler": NSStringFromSelector(@selector(handleRemoteControlToggle:)),
+        @"switch_init_status": @(remoteControl)
+    }];
+    if (remoteControl) {
+        NSString *password = ZXRemoteControlPassword();
+        [cells addObject:@{
+            @"type": @(SETTING_CELL_ENTRY),
+            @"title": @"Password",
+            @"secondary_title": password.length ? password : @"None. Anyone on your Wi-Fi can connect",
+            @"row_click_handler": NSStringFromSelector(@selector(handleRemotePasswordTap:))
         }];
     }
     return cells;
@@ -526,6 +545,53 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         message:[NSString stringWithFormat:@"Open this address from a device on the same Wi-Fi:\n\n%@", ZXRemoteDashboardURL()]
         buttonString:@"OK"];
     [self reloadSettingsModel];
+}
+
+- (void)saveRemoteControl:(BOOL)enabled password:(NSString *)password {
+    if (!ZXRemoteControlSave(enabled, password)) {
+        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Unable to save the remote control settings." buttonString:@"OK"];
+    }
+    [self reloadSettingsModel];
+}
+
+- (void)handleRemoteControlToggle:(UISwitch *)s {
+    NSString *password = ZXRemoteControlPassword();
+    BOOL firstTime = password == nil;
+    [self saveRemoteControl:[s isOn] password:password ?: ZXRemoteControlRandomPassword()];
+    if (firstTime && ZXRemoteControlIsEnabled()) [self handleRemotePasswordTap:nil];
+}
+
+- (void)handleRemotePasswordTap:(TableViewCellWithEntry *)cell {
+    NSString *host = [NSURL URLWithString:ZXRemoteDashboardURL()].host ?: @"device address";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Remote Control Password"
+        message:[NSString stringWithFormat:@"Scripts on other devices need this to control %@. Scripts on this device do not.\n\nUse any password you like, or leave it blank for none. With none, anyone on your Wi-Fi can control this device. Do not reuse one from another account.", host]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = ZXRemoteControlPassword();
+        field.placeholder = @"No password";
+        field.clearButtonMode = UITextFieldViewModeAlways;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.spellCheckingType = UITextSpellCheckingTypeNo;
+        field.smartQuotesType = UITextSmartQuotesTypeNo;
+        field.smartDashesType = UITextSmartDashesTypeNo;
+    }];
+    // Held directly so a missing field can never be read as a blank password.
+    UITextField *passwordField = alert.textFields.firstObject;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *password = passwordField.text ?: @"";
+        if (![password isEqualToString:ZXRemoteControlPassword()]) [self saveRemoteControl:YES password:password];
+    }]];
+    if (ZXRemoteControlPassword().length) {
+        [alert addAction:[UIAlertAction actionWithTitle:@"Copy" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            UIPasteboard.generalPasteboard.string = ZXRemoteControlPassword();
+        }]];
+    }
+    [alert addAction:[UIAlertAction actionWithTitle:@"New Random Password" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self saveRemoteControl:YES password:ZXRemoteControlRandomPassword()];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)handleDashboardURLTap:(TableViewCellWithEntry *)cell {

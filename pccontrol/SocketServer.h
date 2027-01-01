@@ -8,7 +8,9 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
+#ifndef PORT
 #define PORT 6000
+#endif
 #define ADDR "0.0.0.0"
 
 void socketServer(void);

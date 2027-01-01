@@ -2,6 +2,8 @@
 #include "Task.h"
 #include "Runner.h"
 #include "Video/ZXVideoStreamer.h"
+#include "RemoteAuth.h"
+#import "../zxtouch/zxtouch/RemoteControlSettings.h"
 #include <errno.h>
 #include <poll.h>
 #include <time.h>
@@ -13,7 +15,16 @@ typedef NS_ENUM(NSUInteger, ZXSocketMode) {
     ZXSocketModeStreaming = 2,
 };
 
+typedef NS_ENUM(NSUInteger, ZXSocketAuth) {
+    ZXSocketAuthAllowed = 0,    // may run commands
+    ZXSocketAuthPassword = 1,   // has to prove the password first
+    ZXSocketAuthOff = 2,        // remote control is off
+    ZXSocketAuthRefused = 3,    // already turned away, waiting to close
+};
+
 static const NSUInteger kZXSocketMaxPendingBytes = 1024 * 1024;
+static const NSUInteger kZXSocketMaxPendingBytesBeforeAuth = 4096;
+static const double kZXSocketAuthTimeoutSeconds = 10.0;
 static const double kZXSocketWriteNoProgressTimeoutSeconds = 5.0;
 
 static double zxMonotonicSeconds(void)
@@ -40,6 +51,11 @@ static double zxMonotonicSeconds(void)
 @property (nonatomic, readonly) NSMutableData *inputBuffer;
 @property (nonatomic, readonly) NSLock *writeLock;
 @property (nonatomic, readonly) BOOL loopback;
+// Set only for clients on another device.
+@property (nonatomic, copy) NSString *remoteAddress;
+@property (atomic, assign) ZXSocketAuth auth;
+@property (nonatomic, copy) NSString *password;
+@property (nonatomic, copy) NSString *nonce;
 @property (nonatomic, assign) ZXSocketMode mode;
 
 - (instancetype)initWithFD:(CFSocketNativeHandle)fd
@@ -356,6 +372,19 @@ void socketServer(void)
         gSocketRunLoop = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
         os_unfair_lock_unlock(&gSocketRegistryLock);
 
+        // Turning remote control off or changing the password disconnects
+        // everyone who got in under the old settings.
+        int notifyToken = 0;
+        notify_register_dispatch(ZX_REMOTE_CONTROL_CHANGED, &notifyToken,
+                                 dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^(int token) {
+            os_unfair_lock_lock(&gSocketRegistryLock);
+            NSArray<ZXSocketConnection *> *connections = [socketConnectionsByWriteStream allValues];
+            os_unfair_lock_unlock(&gSocketRegistryLock);
+            for (ZXSocketConnection *connection in connections) {
+                if (connection.remoteAddress) zxBeginClosingConnection(connection);
+            }
+        });
+
         NSLog(@"### com.zjx.springboard: connection waiting");
         CFRunLoopRef cfrunLoop = CFRunLoopGetCurrent();
         CFRunLoopSourceRef source = CFSocketCreateRunLoopSource(kCFAllocatorDefault, _socket, 0);
@@ -365,6 +394,75 @@ void socketServer(void)
         CFRelease(source);
         CFRunLoopRun();
     }
+}
+
+// Replies in order with the client's other commands, then closes if asked to.
+static void zxSendAuthReply(ZXSocketConnection *connection, NSString *reply, BOOL thenClose)
+{
+    dispatch_queue_t queue = connection.commandQueue ?: dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
+    dispatch_async(queue, ^{
+        @autoreleasepool {
+            notifyClient((UInt8 *)[[reply stringByAppendingString:@"\r\n"] UTF8String], connection.writeStream);
+            if (thenClose) zxBeginClosingConnection(connection);
+        }
+    });
+}
+
+static BOOL zxRefuseClient(ZXSocketConnection *connection, NSString *message)
+{
+    connection.auth = ZXSocketAuthRefused;
+    zxSendAuthReply(connection, [@"-1;;" stringByAppendingString:message], YES);
+    return NO;
+}
+
+// Handles the password step, and every command sent before it has passed.
+// Returns NO once the client has been turned away. Runs only on the socket
+// thread, which is what keeps the failure table safe without a lock.
+static BOOL zxHandleAuth(ZXSocketConnection *connection, const UInt8 *command, NSUInteger length)
+{
+    static NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *failures;
+    if (!failures) failures = [NSMutableDictionary dictionary];
+
+    if (connection.auth == ZXSocketAuthAllowed) {
+        zxSendAuthReply(connection, @"0;;ready", NO);
+        return YES;
+    }
+    if (connection.auth == ZXSocketAuthOff) {
+        return zxRefuseClient(connection, @"Remote control is off. Turn it on in the ZXTouch app, under Settings.");
+    }
+    if (command[0] != '3' || command[1] != '3') {
+        return zxRefuseClient(connection, @"This device needs a password. Find it in the ZXTouch app, under Settings.");
+    }
+
+    NSString *address = connection.remoteAddress;
+    unsigned count = [failures[address][0] unsignedIntValue];
+    double wait = [failures[address][1] doubleValue] - zxMonotonicSeconds();
+    if (wait > 0) {
+        return zxRefuseClient(connection, [NSString stringWithFormat:@"Too many wrong passwords. Try again in %d seconds.", (int)wait + 1]);
+    }
+
+    if (length == 2) {
+        char nonce[ZX_AUTH_NONCE_HEX + 1];
+        zxAuthMakeNonce(nonce);
+        connection.nonce = [NSString stringWithUTF8String:nonce];
+        zxSendAuthReply(connection, [@"0;;challenge;;" stringByAppendingString:connection.nonce], NO);
+        return YES;
+    }
+
+    NSString *nonce = connection.nonce;
+    connection.nonce = nil;
+    if (nonce && zxAuthProofMatches([connection.password UTF8String], [nonce UTF8String], command + 2, length - 2)) {
+        [failures removeObjectForKey:address];
+        connection.password = nil;
+        connection.auth = ZXSocketAuthAllowed;
+        zxSendAuthReply(connection, @"0", NO);
+        return YES;
+    }
+
+    if (failures.count >= 256) [failures removeAllObjects];
+    failures[address] = @[@(count + 1), @(zxMonotonicSeconds() + zxAuthDelaySeconds(count + 1))];
+    NSLog(@"### com.zjx.springboard: wrong remote control password from %@", address);
+    return zxRefuseClient(connection, @"Wrong password. Find it in the ZXTouch app, under Settings.");
 }
 
 static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventype, void *clientCallBackInfo)
@@ -414,10 +512,16 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
         return;
     }
 
+    if (connection.auth == ZXSocketAuthRefused) {
+        return;
+    }
+
     NSMutableData *pendingData = connection.inputBuffer;
-    if ([pendingData length] + (NSUInteger)hasRead > kZXSocketMaxPendingBytes) {
+    NSUInteger maxPendingBytes = connection.auth == ZXSocketAuthAllowed ? kZXSocketMaxPendingBytes
+                                                                       : kZXSocketMaxPendingBytesBeforeAuth;
+    if ([pendingData length] + (NSUInteger)hasRead > maxPendingBytes) {
         NSLog(@"### com.zjx.springboard: closing client whose buffered command exceeded %lu bytes",
-              (unsigned long)kZXSocketMaxPendingBytes);
+              (unsigned long)maxPendingBytes);
         zxBeginClosingConnection(connection);
         return;
     }
@@ -453,6 +557,20 @@ static void readStreamCallback(CFReadStreamRef stream, CFStreamEventType eventyp
         }
 
         const UInt8 *cmdBytes = (const UInt8 *)[commandData bytes];
+
+        if (connection.mode == ZXSocketModeUndecided && !zxAuthIsCommand(cmdBytes, [commandData length])) {
+            NSLog(@"### com.zjx.springboard: closing client that does not speak the ZXTouch protocol");
+            zxBeginClosingConnection(connection);
+            return;
+        }
+
+        if ((cmdBytes[0] == '3' && cmdBytes[1] == '3') || connection.auth != ZXSocketAuthAllowed) {
+            if (!zxHandleAuth(connection, cmdBytes, [commandData length])) {
+                return;
+            }
+            continue;
+        }
+
         BOOL isVideoStreamRequest = (cmdBytes[0] == '3' && cmdBytes[1] == '1');
 
         if (isVideoStreamRequest) {
@@ -785,6 +903,23 @@ static void TCPServerAcceptCallBack(CFSocketRef socket, CFSocketCallBackType typ
     os_unfair_lock_lock(&gSocketRegistryLock);
     socketConnectionsByWriteStream[writeKey] = connection;
     os_unfair_lock_unlock(&gSocketRegistryLock);
+
+    if (!zxAuthPeerIsThisDevice(nativeSocketHandle, addr_in)) {
+        connection.remoteAddress = [NSString stringWithUTF8String:inet_ntoa(addr_in->sin_addr)];
+        NSString *password = ZXRemoteControlPassword();
+        if (!ZXRemoteControlIsEnabled() || password == nil) {
+            connection.auth = ZXSocketAuthOff;
+        } else if (password.length > 0) {
+            connection.auth = ZXSocketAuthPassword;
+            connection.password = password;
+        }
+        if (connection.auth != ZXSocketAuthAllowed) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kZXSocketAuthTimeoutSeconds * NSEC_PER_SEC)),
+                           dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+                if (connection.auth != ZXSocketAuthAllowed) zxBeginClosingConnection(connection);
+            });
+        }
+    }
 
     CFReadStreamScheduleWithRunLoop(acceptedReadStream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
 }

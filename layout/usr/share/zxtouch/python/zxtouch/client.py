@@ -8,16 +8,28 @@ from zxtouch import datahandler
 from zxtouch import kbdtasktypes
 from zxtouch import deviceinfotasktypes
 from zxtouch import colorsearchtasktypes
+from zxtouch.auth import ZXTouchAuthError, authenticate
 from zxtouch.video import VideoFrame, VideoProtocolError, VideoStream
 
 
 class zxtouch:
-    def __init__(self, ip, port=6000):
+    def __init__(self, ip, port=6000, password=None):
+        """Connect to ZXTouch.
+
+        :param ip: "127.0.0.1" for a script on the device, or its Wi-Fi address from a computer
+        :param password: the remote control password from the ZXTouch app. Only needed from another device.
+        """
         self._host = str(ip)
         self._port = int(port)
+        self._password = password
         self.s = socket.socket()
         self._recv_buffer = bytearray()
-        self.s.connect((self._host, self._port))
+        try:
+            self.s.connect((self._host, self._port))
+            authenticate(self.s, self._host, password)
+        except Exception:
+            self.s.close()
+            raise
         time.sleep(0.1)
 
     def _recv_line(self):
@@ -116,6 +128,7 @@ class zxtouch:
             quality=quality,
             rotate=rotate,
             timeout=timeout,
+            password=getattr(self, "_password", None),
         )
 
     def touch(self, type, finger_index, x, y):
