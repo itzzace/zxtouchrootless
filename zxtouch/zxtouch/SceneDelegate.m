@@ -7,6 +7,7 @@
 
 #import "SceneDelegate.h"
 #import "Config.h"
+#import "AppearanceSetting.h"
 
 @interface SceneDelegate ()
 
@@ -14,22 +15,9 @@
 
 @implementation SceneDelegate
 
-- (BOOL)darkModeEnabled {
-    NSDictionary *config = [NSDictionary dictionaryWithContentsOfFile:SPRINGBOARD_CONFIG_PATH];
-    id configValue = config[@"dark_mode"];
-    if (configValue) {
-        BOOL dark = [configValue boolValue];
-        [[NSUserDefaults standardUserDefaults] setBool:dark forKey:@"dark_mode"];
-        [[NSUserDefaults standardUserDefaults] synchronize];
-        return dark;
-    }
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"dark_mode"];
-}
-
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
-    // Apply saved dark mode preference when the window is ready
-    BOOL darkMode = [self darkModeEnabled];
-    UIUserInterfaceStyle style = darkMode ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+    // Apply the saved theme when the window is ready
+    UIUserInterfaceStyle style = ZXAppearanceStyle([NSDictionary dictionaryWithContentsOfFile:SPRINGBOARD_CONFIG_PATH]);
     if ([scene isKindOfClass:[UIWindowScene class]]) {
         for (UIWindow *win in ((UIWindowScene *)scene).windows) {
             win.overrideUserInterfaceStyle = style;

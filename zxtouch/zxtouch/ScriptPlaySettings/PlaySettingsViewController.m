@@ -1,333 +1,208 @@
 //
-//  PlaySettingsTableViewController.m
+//  PlaySettingsViewController.m
 //  zxtouch
 //
-//  Created by Jason on 2021/1/24.
+//  How a script runs when it is started from the app or a button trigger.
 //
 
 #import "PlaySettingsViewController.h"
-#import "TableViewCellWithInput.h"
-#import "TableViewCellWithEntry.h"
 #import "PlaySettingsNavigationController.h"
-#import "ScriptPlaySettingsActivatorViewController.h"
 #import "Config.h"
 #import "Util.h"
 
-#import "libactivator.h"
-#import <dlfcn.h>
-#import <objc/runtime.h>
+typedef NS_ENUM(NSInteger, ZXPlayField) { ZXPlayFieldRepeat, ZXPlayFieldSpeed, ZXPlayFieldWait };
 
-@interface PlaySettingsViewController ()
+// A title and hint with - value + on the right. The value can also be typed.
+@interface ZXStepperCell : UITableViewCell <UITextFieldDelegate>
+@property (nonatomic, copy) void (^changed)(double value);
+@property (nonatomic, assign) double value, minimum, maximum;
+@property (nonatomic, assign) BOOL whole;
+- (void)setTitle:(NSString *)title hint:(NSString *)hint;
+@end
+
+@implementation ZXStepperCell
 {
-    NSMutableDictionary *currentConfiguration;
+    UILabel *_title, *_hint;
+    UITextField *_field;
+    UIButton *_less, *_more;
 }
 
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier
+{
+    self = [super initWithStyle:style reuseIdentifier:identifier];
+    self.selectionStyle = UITableViewCellSelectionStyleNone;
+    _title = [[UILabel alloc] init];
+    _title.font = [UIFont systemFontOfSize:16];
+    _hint = [[UILabel alloc] init];
+    _hint.font = [UIFont systemFontOfSize:13];
+    _hint.textColor = [UIColor secondaryLabelColor];
+    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[_title, _hint]];
+    text.axis = UILayoutConstraintAxisVertical;
+    text.spacing = 2;
+
+    _less = [self buttonWithSymbol:@"minus" action:@selector(tapLess)];
+    _more = [self buttonWithSymbol:@"plus" action:@selector(tapMore)];
+    _field = [[UITextField alloc] init];
+    _field.font = [UIFont monospacedDigitSystemFontOfSize:16 weight:UIFontWeightSemibold];
+    _field.textAlignment = NSTextAlignmentCenter;
+    _field.adjustsFontSizeToFitWidth = YES;
+    _field.delegate = self;
+    [_field addTarget:self action:@selector(typed) forControlEvents:UIControlEventEditingChanged];
+    UIStackView *stepper = [[UIStackView alloc] initWithArrangedSubviews:@[_less, _field, _more]];
+    stepper.backgroundColor = [UIColor tertiarySystemFillColor];
+    stepper.layer.cornerRadius = 19;
+
+    for (UIView *view in @[text, stepper]) {
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.contentView addSubview:view];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [text.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16],
+        [text.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:13],
+        [text.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-13],
+        [text.trailingAnchor constraintLessThanOrEqualToAnchor:stepper.leadingAnchor constant:-10],
+        [stepper.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-14],
+        [stepper.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        [stepper.heightAnchor constraintEqualToConstant:38],
+        [_less.widthAnchor constraintEqualToConstant:42],
+        [_more.widthAnchor constraintEqualToConstant:42],
+        [_field.widthAnchor constraintEqualToConstant:58],
+    ]];
+    return self;
+}
+
+- (UIButton *)buttonWithSymbol:(NSString *)symbol action:(SEL)action
+{
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setImage:[UIImage systemImageNamed:symbol withConfiguration:
+        [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+    button.tintColor = [UIColor colorNamed:@"AccentColor"];
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (void)setTitle:(NSString *)title hint:(NSString *)hint
+{
+    _title.text = title;
+    _hint.text = hint;
+    _field.accessibilityLabel = title;
+    _less.accessibilityLabel = [@"Less " stringByAppendingString:title.lowercaseString];
+    _more.accessibilityLabel = [@"More " stringByAppendingString:title.lowercaseString];
+}
+
+- (void)setWhole:(BOOL)whole
+{
+    _whole = whole;
+    _field.keyboardType = whole ? UIKeyboardTypeNumberPad : UIKeyboardTypeDecimalPad;
+}
+
+- (void)setValue:(double)value
+{
+    _value = MIN(MAX(value, _minimum), _maximum);
+    if (!_field.isEditing) _field.text = [NSString stringWithFormat:@"%g", round(_value * 100) / 100];
+    _less.enabled = _value > _minimum;
+    _more.enabled = _value < _maximum;
+}
+
+- (void)stepBy:(int)direction
+{
+    [_field resignFirstResponder];
+    double size = _whole || _minimum == 0 ? 1 : (_value < 1 || (_value == 1 && direction < 0) ? 0.25 : 0.5);
+    self.value = _value + direction * size;
+    if (self.changed) self.changed(_value);
+}
+
+- (void)tapLess { [self stepBy:-1]; }
+- (void)tapMore { [self stepBy:1]; }
+
+- (void)typed
+{
+    // Some regions type decimals with a comma.
+    NSString *text = [_field.text stringByReplacingOccurrencesOfString:@"," withString:@"."];
+    if (text.length == 0) return;
+    self.value = text.doubleValue;
+    if (self.changed) self.changed(_value);
+}
+
+- (void)textFieldDidEndEditing:(UITextField *)field { self.value = _value; }
+@end
+
+@interface PlaySettingsViewController () <UITableViewDataSource, UITableViewDelegate>
 @end
 
 @implementation PlaySettingsViewController
+{
+    NSArray<NSNumber *> *_fields;
+    double _values[3];
+}
 
-- (void)viewDidLoad {
+- (NSString *)scriptPath { return ((PlaySettingsNavigationController *)self.navigationController).path; }
+
+- (void)viewDidLoad
+{
     [super viewDidLoad];
-    
-    // Uncomment the following line to preserve selection between presentations.
-    // self.clearsSelectionOnViewWillAppear = NO;
-    
-    // Uncomment the following line to display an Edit button in the navigation bar for this view controller.
-    // self.navigationItem.rightBarButtonItem = self.editButtonItem;
     self.title = NSLocalizedString(@"playSettings", nil);
-    
-    
-    UINib *inputCellNib = [UINib nibWithNibName:@"TableViewCellWithInput" bundle:nil];
-    [_tableView registerNib:inputCellNib forCellReuseIdentifier:@"InputCell"];
-    
-    UINib *entryCellNib = [UINib nibWithNibName:@"TableViewCellWithEntry" bundle:nil];
-    [_tableView registerNib:entryCellNib forCellReuseIdentifier:@"EntryCell"];
-    
-    NSMutableDictionary *config;
+    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
+    _tableView.backgroundColor = [UIColor systemGroupedBackgroundColor];
+    _tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    _tableView.rowHeight = UITableViewAutomaticDimension;
+    [_tableView registerClass:[ZXStepperCell class] forCellReuseIdentifier:@"Stepper"];
 
-    if ([[NSFileManager defaultManager] fileExistsAtPath:SCRIPT_PLAY_CONFIG_PATH])
-    {
-        config = [[NSMutableDictionary alloc] initWithContentsOfFile:SCRIPT_PLAY_CONFIG_PATH];
-    }
-    else
-    {
-        config = [[NSMutableDictionary alloc] init];
-    }
-    
-    
-    NSMutableDictionary *individualConfigs = [config valueForKey:@"individual_configs"];
-    if (individualConfigs == nil)
-    {
-        individualConfigs = [[NSMutableDictionary alloc] init];
-    }
-    
-    currentConfiguration = individualConfigs[((PlaySettingsNavigationController*)self.navigationController).path];
-    
-    if (!currentConfiguration)
-    {
-        currentConfiguration = [NSMutableDictionary new];
-        
-        [currentConfiguration setObject:@"0"
-                  forKey:@"repeat_times"];
-        [currentConfiguration setObject:@"0"
-                  forKey:@"interval"];
-        [currentConfiguration setObject:@"1.0"
-                  forKey:@"speed"];
-    }
+    // Only recordings have a speed. Python scripts set their own pace.
+    NSString *entry = [NSDictionary dictionaryWithContentsOfFile:[[self scriptPath] stringByAppendingPathComponent:@"info.plist"]][@"Entry"];
+    BOOL recording = [entry isKindOfClass:[NSString class]] && [entry.pathExtension.lowercaseString isEqualToString:@"raw"];
+    _fields = recording ? @[@(ZXPlayFieldRepeat), @(ZXPlayFieldSpeed), @(ZXPlayFieldWait)] : @[@(ZXPlayFieldRepeat), @(ZXPlayFieldWait)];
+
+    NSDictionary *saved = [NSDictionary dictionaryWithContentsOfFile:SCRIPT_PLAY_CONFIG_PATH][@"individual_configs"][[self scriptPath]];
+    // The file stores how many times to run again after the first time.
+    _values[ZXPlayFieldRepeat] = [saved[@"repeat_times"] integerValue] + 1;
+    _values[ZXPlayFieldSpeed] = [saved[@"speed"] doubleValue] > 0 ? [saved[@"speed"] doubleValue] : 1;
+    _values[ZXPlayFieldWait] = [saved[@"interval"] doubleValue];
 }
 
-- (BOOL)isInt:(NSString*)str {
-    NSScanner* scan = [NSScanner scannerWithString:str];
-    int val;
-    BOOL isInt = [scan scanInt:&val] && [scan isAtEnd];
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return _fields.count; }
 
-    return isInt;
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
+{
+    return @"Used when you run this script from the app or a button trigger. The panel keeps its own settings.";
 }
 
-
-- (BOOL)isFloat:(NSString*)str {
-    NSScanner* scan = [NSScanner scannerWithString:str];
-    float val;
-    BOOL isFLoat = [scan scanFloat:&val] && [scan isAtEnd];
-
-    
-    return isFLoat;
-}
-
-- (void)intervalInputChanged:(id)sender {
-    UITextField *input = (UITextField*)sender;
-
-    currentConfiguration[@"interval"] = input.text;
-}
-
-- (void)speedInputChanged:(id)sender {
-    UITextField *input = (UITextField*)sender;
-
-    currentConfiguration[@"speed"] = input.text;
-}
-
-- (void)repeatTimeInputChanged:(id)sender {
-    UITextField *input = (UITextField*)sender;
-
-    currentConfiguration[@"repeat_times"] = input.text;
-}
-
-#pragma mark - Table view data source
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 1;
-}
-
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return 4;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-
-    UITableViewCell *result;
-
-
-    if (indexPath.row == 0)
-    {
-        static NSString *cellID = @"InputCell";
-
-        TableViewCellWithInput *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-        
-        //判断队列里面是否有这个cell 没有自己创建，有直接使用
-        if (cell == nil) {
-            //没有,创建一个
-            cell = [[TableViewCellWithInput alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
-        }
-        
-        //[cell setButtonText:@"Rename"];
-        [cell.title setText:NSLocalizedString(@"repeatTime", nil)];
-
-        [cell.input setText:currentConfiguration[@"repeat_times"]];
-
-        [cell.input addTarget:self
-                      action:@selector(repeatTimeInputChanged:)
-             forControlEvents:UIControlEventEditingChanged];
-        
-        result = cell;
-    }
-    else if (indexPath.row == 1)
-    {
-        static NSString *cellID = @"InputCell";
-
-        TableViewCellWithInput *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-        
-        //判断队列里面是否有这个cell 没有自己创建，有直接使用
-        if (cell == nil) {
-            //没有,创建一个
-            cell = [[TableViewCellWithInput alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
-        }
-        
-        [cell.title setText:NSLocalizedString(@"interval", nil)];
-        
-        [cell.input setText:currentConfiguration[@"interval"]];
-        [cell.input addTarget:self
-                      action:@selector(intervalInputChanged:)
-             forControlEvents:UIControlEventEditingChanged];
-        
-        result = cell;
-    }
-    else if (indexPath.row == 2)
-    {
-        static NSString *cellID = @"InputCell";
-
-        TableViewCellWithInput *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-        
-        //判断队列里面是否有这个cell 没有自己创建，有直接使用
-        if (cell == nil) {
-            //没有,创建一个
-            cell = [[TableViewCellWithInput alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
-        }
-        
-        [cell.title setText:NSLocalizedString(@"speed", nil)];
-        
-        [cell.input setText:currentConfiguration[@"speed"]];
-        [cell.input addTarget:self
-                      action:@selector(speedInputChanged:)
-             forControlEvents:UIControlEventEditingChanged];
-        
-        result = cell;
-    }
-    else if (indexPath.row == 3)
-    {
-        static NSString *cellID = @"EntryCell";
-
-        TableViewCellWithEntry *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-        
-        [cell.title setText:NSLocalizedString(@"setActivatorTrigger", nil)];
-        [cell.subTitle setText:@""];
-
-        result = cell;
-    }
-    
-    return result;
-}
-
-- (void)saveTriggerForScript {
-    //PlaySettingsNavigationController *nc = (PlaySettingsNavigationController *)self.navigationController;
-        
-    
-
-     
-}
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-}
-
-/*
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:<#@"reuseIdentifier"#> forIndexPath:indexPath];
-    
-    // Configure the cell...
-    
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    ZXPlayField field = _fields[indexPath.row].integerValue;
+    ZXStepperCell *cell = [tableView dequeueReusableCellWithIdentifier:@"Stepper" forIndexPath:indexPath];
+    [cell setTitle:@[@"Repeat", @"Speed", @"Wait"][field] hint:@[@"Total runs", @"1 is normal", @"Seconds between runs"][field]];
+    cell.whole = field == ZXPlayFieldRepeat;
+    cell.minimum = field == ZXPlayFieldRepeat ? 1 : (field == ZXPlayFieldSpeed ? 0.1 : 0);
+    cell.maximum = field == ZXPlayFieldRepeat ? 99999 : (field == ZXPlayFieldSpeed ? 100 : 86400);
+    cell.value = _values[field];
+    __weak typeof(self) weakSelf = self;
+    cell.changed = ^(double value) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf) strongSelf->_values[field] = value;
+    };
     return cell;
 }
-*/
 
-/*
-// Override to support conditional editing of the table view.
-- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath {
-    // Return NO if you do not want the specified item to be editable.
-    return YES;
-}
-*/
+- (IBAction)cancelButtonClicked:(id)sender { [self dismissViewControllerAnimated:YES completion:nil]; }
 
-/*
-// Override to support editing the table view.
-- (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (editingStyle == UITableViewCellEditingStyleDelete) {
-        // Delete the row from the data source
-        [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationFade];
-    } else if (editingStyle == UITableViewCellEditingStyleInsert) {
-        // Create a new instance of the appropriate class, insert it into the array, and add a new row to the table view
-    }   
-}
-*/
-
-/*
-// Override to support rearranging the table view.
-- (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)fromIndexPath toIndexPath:(NSIndexPath *)toIndexPath {
-}
-*/
-
-/*
-// Override to support conditional rearranging of the table view.
-- (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath {
-    // Return NO if you do not want the item to be re-orderable.
-    return YES;
-}
-*/
-
-/*
-#pragma mark - Table view delegate
-
-// In a xib-based application, navigation from a table can be handled in -tableView:didSelectRowAtIndexPath:
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    // Navigation logic may go here, for example:
-    // Create the next view controller.
-    <#DetailViewController#> *detailViewController = [[<#DetailViewController#> alloc] initWithNibName:<#@"Nib name"#> bundle:nil];
-    
-    // Pass the selected object to the new view controller.
-    
-    // Push the view controller.
-    [self.navigationController pushViewController:detailViewController animated:YES];
-}
-*/
-
-/*
-#pragma mark - Navigation
-
-// In a storyboard-based application, you will often want to do a little preparation before navigation
-- (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(id)sender {
-    // Get the new view controller using [segue destinationViewController].
-    // Pass the selected object to the new view controller.
-}
-*/
-
-- (IBAction)cancelButtonClicked:(id)sender {
-    [self dismissViewControllerAnimated:YES completion:nil];
-}
-
-- (IBAction)doneButtonClicked:(id)sender {
-    NSMutableDictionary *config;
-    // write to config file
-    if ([[NSFileManager defaultManager] fileExistsAtPath:SCRIPT_PLAY_CONFIG_PATH])
-    {
-        config = [[NSMutableDictionary alloc] initWithContentsOfFile:SCRIPT_PLAY_CONFIG_PATH];
-    }
-    else
-    {
-        config = [[NSMutableDictionary alloc] init];
-    }
-    
-    
-    NSMutableDictionary *individualConfigs = [config valueForKey:@"individual_configs"];
-    if (individualConfigs == nil)
-    {
-        individualConfigs = [[NSMutableDictionary alloc] init];
-    }
-
-    
-    TableViewCellWithInput *repeatTimesCell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
-    TableViewCellWithInput *intervalCell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
-    TableViewCellWithInput *speedCell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]];
-    
-    if (![self isInt:repeatTimesCell.input.text] || ![self isFloat:intervalCell.input.text] || ![self isFloat:speedCell.input.text])
-    {
-        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Please input integer for repeat times and float for interval and speed" buttonString:@"OK"];
+- (IBAction)doneButtonClicked:(id)sender
+{
+    [self.view endEditing:YES];
+    NSMutableDictionary *config = [NSMutableDictionary dictionaryWithContentsOfFile:SCRIPT_PLAY_CONFIG_PATH] ?: [NSMutableDictionary dictionary];
+    id saved = config[@"individual_configs"];
+    NSMutableDictionary *scripts = [saved isKindOfClass:[NSDictionary class]] ? [saved mutableCopy] : [NSMutableDictionary dictionary];
+    scripts[[self scriptPath]] = @{
+        @"repeat_times": [NSString stringWithFormat:@"%ld", (long)_values[ZXPlayFieldRepeat] - 1],
+        @"speed": [NSString stringWithFormat:@"%g", _values[ZXPlayFieldSpeed]],
+        @"interval": [NSString stringWithFormat:@"%g", _values[ZXPlayFieldWait]],
+    };
+    config[@"individual_configs"] = scripts;
+    if (![config writeToFile:SCRIPT_PLAY_CONFIG_PATH atomically:YES]) {
+        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Unable to save the play settings." buttonString:@"OK"];
         return;
     }
-    
-    
-    individualConfigs[((PlaySettingsNavigationController*)self.navigationController).path] = currentConfiguration;
-
-    config[@"individual_configs"] = individualConfigs;
-    [config writeToFile:SCRIPT_PLAY_CONFIG_PATH atomically:NO];
-    // read indicator color from the config file
     [self dismissViewControllerAnimated:YES completion:nil];
 }
+
 @end

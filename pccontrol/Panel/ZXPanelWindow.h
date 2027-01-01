@@ -8,7 +8,8 @@
 // around it still gets its touches. Main thread only.
 @interface ZXPanelWindow : NSObject
 @property (nonatomic, readonly) ZXPanelView *panel;
-@property (nonatomic, assign) BOOL dark;
+// Unspecified follows the device.
+@property (nonatomic, assign) UIUserInterfaceStyle style;
 // Orientation of the app in front. Unknown means upright.
 @property (nonatomic, copy) UIInterfaceOrientation (^appOrientation)(void);
 

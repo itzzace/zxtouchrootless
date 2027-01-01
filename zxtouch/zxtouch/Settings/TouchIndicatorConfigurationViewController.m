@@ -6,8 +6,6 @@
 //
 
 #import "TouchIndicatorConfigurationViewController.h"
-#import "TableViewCellWithSwitch.h"
-#import "TableViewCellWithSlider.h"
 #import "Config.h"
 #import "Util.h"
 #import "Socket.h"
@@ -18,11 +16,12 @@
 
 @implementation TouchIndicatorConfigurationViewController
 {
-    NSArray *colorStrs;
-    NSArray *colors;
     BOOL isShowing;
     NSMutableDictionary *config;
     Socket *springBoardSocket;
+    UIView *previewDot;
+    UILabel *previewLabel, *opacityLabel;
+    NSArray<UIButton *> *colorButtons;
 }
 
 - (NSMutableDictionary *)defaultTouchIndicatorConfig {
@@ -82,20 +81,11 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    // Do any additional setup after loading the view from its nib.
     self.title = NSLocalizedString(@"touchIndicator", nil);
-    
-    colorStrs = @[@"Red", @"Blue", @"Green", @"White", @"Black", @"Orange", @"Yellow"];
-    colors = @[[UIColor redColor], [UIColor blueColor], [UIColor greenColor], [UIColor whiteColor], [UIColor blackColor], [UIColor orangeColor], [UIColor yellowColor]];
-    
-    UINib *SwitchCellNib = [UINib nibWithNibName:@"TableViewCellWithSwitch" bundle:nil];
-    [_tableView registerNib:SwitchCellNib forCellReuseIdentifier:@"SwitchCell"];
-    
-    UINib *sliderCellNib = [UINib nibWithNibName:@"TableViewCellWithSlider" bundle:nil];
-    [_tableView registerNib:sliderCellNib forCellReuseIdentifier:@"SliderCell"];
-    
+    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
+    _tableView.backgroundColor = [UIColor systemGroupedBackgroundColor];
     [self loadConfig];
-    
+
     springBoardSocket = [[Socket alloc] init];
     [springBoardSocket connect:@"127.0.0.1" byPort:6000];
 }
@@ -106,227 +96,211 @@
     [_tableView reloadData];
 }
 
-- (void)switchCoordinatesStatus:(id)sender {
-    UISwitch *s = (UISwitch*)sender;
-    [self touchIndicatorConfig][@"show_coordinates"] = @([s isOn]);
-    [self saveConfigAndReloadIndicator:YES];
-}
+#pragma mark - Changes
 
-- (void)alphaValueChanged:(id)sender {
-    UISlider *slider = (UISlider*)sender;
-    float interval = 0.1f;//set this
-    [slider setValue:interval*floorf((slider.value/interval)+0.5f) animated:NO];
-    
-    if (!config)
-    {
-        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Error. Configuration file does not exist. Please go to \"settings - fix configuration\" to fix this problem." buttonString:@"OK"];
-        return;
-    }
-    
-    NSMutableDictionary *colorConfig = [self touchIndicatorConfig][@"color"];
-    colorConfig[@"alpha"] = @(slider.value);
+- (void)switchCoordinatesStatus:(id)sender {
+    [self touchIndicatorConfig][@"show_coordinates"] = @([(UISwitch *)sender isOn]);
     [self saveConfigAndReloadIndicator:YES];
+    [self updatePreview];
 }
 
 - (void)switchTouchIndicatorStatus:(id)sender {
-    UISwitch *s = (UISwitch*)sender;
+    isShowing = [(UISwitch *)sender isOn];
+    [self touchIndicatorConfig][@"show"] = @(isShowing);
+    [self saveConfigAndReloadIndicator:NO];
+    [springBoardSocket send:isShowing ? @"261\r\n" : @"260\r\n"];
+}
 
-    if (!config)
-    {
-        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Error. Configuration file does not exist. Please go to \"settings - fix configuration\" to fix this problem." buttonString:@"OK"];
+- (void)opacityChanged:(UISlider *)slider {
+    float opacity = roundf(slider.value * 10) / 10;
+    NSMutableDictionary *color = [self touchIndicatorConfig][@"color"];
+    if (fabsf([color[@"alpha"] floatValue] - opacity) < 0.01f) return;
+    color[@"alpha"] = @(opacity);
+    [self saveConfigAndReloadIndicator:YES];
+    [self updatePreview];
+}
+
+- (void)pickColor:(UIButton *)button {
+    CGFloat red = 0, green = 0, blue = 0, alpha = 0;
+    [[self colors][button.tag] getRed:&red green:&green blue:&blue alpha:&alpha];
+    NSMutableDictionary *color = [self touchIndicatorConfig][@"color"];
+    color[@"r"] = @(red * 255);
+    color[@"g"] = @(green * 255);
+    color[@"b"] = @(blue * 255);
+    [self saveConfigAndReloadIndicator:YES];
+    [self updatePreview];
+}
+
+#pragma mark - Color
+
+- (NSArray<UIColor *> *)colors {
+    return @[[UIColor redColor], [UIColor orangeColor], [UIColor yellowColor], [UIColor greenColor], [UIColor blueColor], [UIColor whiteColor], [UIColor blackColor]];
+}
+
+- (NSArray<NSString *> *)colorNames { return @[@"Red", @"Orange", @"Yellow", @"Green", @"Blue", @"White", @"Black"]; }
+
+- (UIColor *)currentColorWithAlpha:(CGFloat)alpha {
+    NSDictionary *color = [self touchIndicatorConfig][@"color"];
+    return [UIColor colorWithRed:[color[@"r"] floatValue] / 255 green:[color[@"g"] floatValue] / 255 blue:[color[@"b"] floatValue] / 255 alpha:alpha];
+}
+
+- (void)updatePreview {
+    CGFloat alpha = [[self touchIndicatorConfig][@"color"][@"alpha"] floatValue];
+    previewDot.backgroundColor = [self currentColorWithAlpha:alpha];
+    previewLabel.backgroundColor = previewDot.backgroundColor;
+    previewLabel.hidden = ![[self touchIndicatorConfig][@"show_coordinates"] boolValue];
+    opacityLabel.text = [NSString stringWithFormat:@"%d%%", (int)roundf(alpha * 100)];
+
+    CGFloat red, green, blue, unused, r, g, b;
+    [[self currentColorWithAlpha:1] getRed:&red green:&green blue:&blue alpha:&unused];
+    for (UIButton *button in colorButtons) {
+        [[self colors][button.tag] getRed:&r green:&g blue:&b alpha:&unused];
+        BOOL selected = fabs(r - red) + fabs(g - green) + fabs(b - blue) < 0.02;
+        button.superview.layer.borderColor = [(selected ? [UIColor labelColor] : [UIColor clearColor]) resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+        button.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
     }
-    
-    // restart touch indicator if touch indicator is on
-    if ([s isOn])
-    {
-        if (config)
-            [self touchIndicatorConfig][@"show"] = @(YES);
+}
 
-        // turn on
-        [springBoardSocket send:@"261\r\n"];
-        
-        isShowing = true;
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    [self updatePreview];
+}
+
+#pragma mark - Table
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 2; }
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return section == 0 ? 2 : 3; }
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section { return section == 0 ? nil : @"Look"; }
+
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    return indexPath.section == 1 && indexPath.row == 0 ? 110 : 56;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    // Five fixed rows, so there is nothing to gain from reusing cells.
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    if (indexPath.section == 0) {
+        UISwitch *toggle = [[UISwitch alloc] init];
+        BOOL first = indexPath.row == 0;
+        cell.textLabel.text = first ? @"Show Touches" : @"Show Coordinates";
+        cell.textLabel.font = [UIFont systemFontOfSize:16];
+        toggle.accessibilityLabel = cell.textLabel.text;
+        toggle.on = [[self touchIndicatorConfig][first ? @"show" : @"show_coordinates"] boolValue];
+        [toggle addTarget:self action:first ? @selector(switchTouchIndicatorStatus:) : @selector(switchCoordinatesStatus:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+    } else if (indexPath.row == 0) {
+        [self buildPreviewIn:cell.contentView];
+    } else if (indexPath.row == 1) {
+        [self buildColorsIn:cell.contentView];
+    } else {
+        [self buildOpacityIn:cell.contentView];
     }
-    else
-    {
-        if (config)
-            [self touchIndicatorConfig][@"show"] = @(NO);
+    [self updatePreview];
+    return cell;
+}
 
-        // turn off
-        [springBoardSocket send:@"260\r\n"];
-        
-        isShowing = false;
+- (void)add:(UIView *)view to:(UIView *)parent {
+    view.translatesAutoresizingMaskIntoConstraints = NO;
+    [parent addSubview:view];
+}
+
+// Drawn the way the indicator looks over an app.
+- (void)buildPreviewIn:(UIView *)parent {
+    UIView *back = [[UIView alloc] init];
+    back.backgroundColor = [UIColor systemGray3Color];
+    previewDot = [[UIView alloc] init];
+    previewDot.layer.cornerRadius = 23;
+    previewLabel = [[UILabel alloc] init];
+    previewLabel.text = @" (585, 1200) ";
+    previewLabel.textColor = [UIColor whiteColor];
+    previewLabel.font = [UIFont systemFontOfSize:13];
+    [self add:back to:parent];
+    [self add:previewDot to:parent];
+    [self add:previewLabel to:parent];
+    [NSLayoutConstraint activateConstraints:@[
+        [back.leadingAnchor constraintEqualToAnchor:parent.leadingAnchor],
+        [back.trailingAnchor constraintEqualToAnchor:parent.trailingAnchor],
+        [back.topAnchor constraintEqualToAnchor:parent.topAnchor],
+        [back.bottomAnchor constraintEqualToAnchor:parent.bottomAnchor],
+        [previewDot.centerXAnchor constraintEqualToAnchor:parent.centerXAnchor],
+        [previewDot.centerYAnchor constraintEqualToAnchor:parent.centerYAnchor],
+        [previewDot.widthAnchor constraintEqualToConstant:46],
+        [previewDot.heightAnchor constraintEqualToConstant:46],
+        [previewLabel.leadingAnchor constraintEqualToAnchor:previewDot.trailingAnchor constant:5],
+        [previewLabel.topAnchor constraintEqualToAnchor:previewDot.centerYAnchor],
+        [previewLabel.heightAnchor constraintEqualToConstant:20],
+    ]];
+}
+
+- (void)buildColorsIn:(UIView *)parent {
+    NSMutableArray *buttons = [NSMutableArray array];
+    UIStackView *row = [[UIStackView alloc] init];
+    row.distribution = UIStackViewDistributionEqualSpacing;
+    row.alignment = UIStackViewAlignmentCenter;
+    for (NSUInteger i = 0; i < [self colors].count; i++) {
+        UIView *ring = [[UIView alloc] init];
+        ring.layer.cornerRadius = 19;
+        ring.layer.borderWidth = 2;
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.tag = i;
+        button.backgroundColor = [self colors][i];
+        button.layer.cornerRadius = 14;
+        button.layer.borderWidth = 1;
+        button.layer.borderColor = [UIColor colorWithWhite:0.5 alpha:0.5].CGColor;
+        button.accessibilityLabel = [self colorNames][i];
+        [button addTarget:self action:@selector(pickColor:) forControlEvents:UIControlEventTouchUpInside];
+        [self add:button to:ring];
+        [NSLayoutConstraint activateConstraints:@[
+            [ring.widthAnchor constraintEqualToConstant:38], [ring.heightAnchor constraintEqualToConstant:38],
+            [button.widthAnchor constraintEqualToConstant:28], [button.heightAnchor constraintEqualToConstant:28],
+            [button.centerXAnchor constraintEqualToAnchor:ring.centerXAnchor], [button.centerYAnchor constraintEqualToAnchor:ring.centerYAnchor],
+        ]];
+        [row addArrangedSubview:ring];
+        [buttons addObject:button];
     }
-
-    if (![config writeToFile:SPRINGBOARD_CONFIG_PATH atomically:YES])
-    {
-        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Although success, the configuration file cannot be written." buttonString:@"OK"];
-    }
-     
+    colorButtons = buttons;
+    [self add:row to:parent];
+    [NSLayoutConstraint activateConstraints:@[
+        [row.leadingAnchor constraintEqualToAnchor:parent.leadingAnchor constant:12],
+        [row.centerYAnchor constraintEqualToAnchor:parent.centerYAnchor],
+        [row.trailingAnchor constraintLessThanOrEqualToAnchor:parent.trailingAnchor constant:-12],
+        [row.widthAnchor constraintLessThanOrEqualToConstant:400],
+    ]];
+    NSLayoutConstraint *fill = [row.trailingAnchor constraintEqualToAnchor:parent.trailingAnchor constant:-12];
+    fill.priority = UILayoutPriorityDefaultHigh;
+    fill.active = YES;
 }
 
-//配置每个section(段）有多少row（行） cell
-//默认只有一个section
--(NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section{
-    if (!config)
-    {
-        return 1;
-    }
-    return 3;  // show toggle, coordinates toggle, alpha slider
+- (void)buildOpacityIn:(UIView *)parent {
+    UILabel *title = [[UILabel alloc] init];
+    title.text = @"Opacity";
+    title.font = [UIFont systemFontOfSize:16];
+    UISlider *slider = [[UISlider alloc] init];
+    slider.minimumValue = 0.1f;
+    slider.maximumValue = 1;
+    slider.value = [[self touchIndicatorConfig][@"color"][@"alpha"] floatValue];
+    slider.tintColor = [UIColor colorNamed:@"AccentColor"];
+    slider.accessibilityLabel = title.text;
+    [slider addTarget:self action:@selector(opacityChanged:) forControlEvents:UIControlEventValueChanged];
+    opacityLabel = [[UILabel alloc] init];
+    opacityLabel.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightRegular];
+    opacityLabel.textColor = [UIColor secondaryLabelColor];
+    opacityLabel.textAlignment = NSTextAlignmentRight;
+    for (UIView *view in @[title, slider, opacityLabel]) [self add:view to:parent];
+    [NSLayoutConstraint activateConstraints:@[
+        [title.leadingAnchor constraintEqualToAnchor:parent.leadingAnchor constant:16],
+        [title.widthAnchor constraintEqualToConstant:62],
+        [slider.leadingAnchor constraintEqualToAnchor:title.trailingAnchor constant:14],
+        [slider.trailingAnchor constraintEqualToAnchor:opacityLabel.leadingAnchor constant:-8],
+        [opacityLabel.trailingAnchor constraintEqualToAnchor:parent.trailingAnchor constant:-16],
+        [opacityLabel.widthAnchor constraintEqualToConstant:44],
+        [title.centerYAnchor constraintEqualToAnchor:parent.centerYAnchor],
+        [slider.centerYAnchor constraintEqualToAnchor:parent.centerYAnchor],
+        [opacityLabel.centerYAnchor constraintEqualToAnchor:parent.centerYAnchor],
+    ]];
 }
-
--(NSInteger)numberOfSectionsInTableView:(UITableView *)tableView
-{
-    return 1;
-}
-
-//每行显示什么东西
--(UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
-
-    UITableViewCell *result;
-    
-    if (!config)
-    {
-        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Error. Configuration file does not exist. Please go to \"settings - fix configuration\" to fix this problem." buttonString:@"OK"];
-    }
-    
-    if (indexPath.row == 0)
-    {
-        static NSString *cellID = @"SwitchCell";
-
-        TableViewCellWithSwitch *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-        
-        //判断队列里面是否有这个cell 没有自己创建，有直接使用
-        if (cell == nil) {
-            //没有,创建一个
-            NSLog(@"create a setting cell switch");
-            cell = [[TableViewCellWithSwitch alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
-        }
-        
-        [cell setTitleText:NSLocalizedString(@"touchIndicator", nil)];
-
-        [cell.switchBtn removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
-        [cell.switchBtn addTarget:self action:@selector(switchTouchIndicatorStatus:) forControlEvents:UIControlEventValueChanged];
-        
-        if ([[self touchIndicatorConfig][@"show"] boolValue])
-        {
-            [cell.switchBtn setOn:YES];
-        }
-        else
-        {
-            [cell.switchBtn setOn:NO];
-        }
-        
-        result = cell;
-    }
-    else if (indexPath.row == 1)
-    {
-        TableViewCellWithSwitch *cell = [tableView dequeueReusableCellWithIdentifier:@"SwitchCell"];
-        if (cell == nil) {
-            cell = [[TableViewCellWithSwitch alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"SwitchCell"];
-        }
-        [cell setTitleText:@"Show Coordinates"];
-        [cell.switchBtn removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
-        [cell.switchBtn addTarget:self action:@selector(switchCoordinatesStatus:) forControlEvents:UIControlEventValueChanged];
-        BOOL showCoords = [[self touchIndicatorConfig][@"show_coordinates"] boolValue];
-        [cell.switchBtn setOn:showCoords];
-        result = cell;
-    }
-    else if (indexPath.row == 2)
-    {
-        TableViewCellWithSlider *cell = [tableView dequeueReusableCellWithIdentifier:@"SliderCell"];
-        
-        //判断队列里面是否有这个cell 没有自己创建，有直接使用
-        if (cell == nil) {
-            //没有,创建一个
-            NSLog(@"create a setting cell switch");
-            cell = [[TableViewCellWithSlider alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"SliderCell"];
-        }
-        
-        cell.title.text = NSLocalizedString(@"alpha", nil);
-        cell.slideBar.maximumValue = 1.0f;
-        cell.slideBar.minimumValue = 0.0f;
-        cell.slideBar.continuous = YES;
-        [cell.slideBar removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
-        [cell.slideBar addTarget:self
-              action:@selector(alphaValueChanged:)
-              forControlEvents:UIControlEventValueChanged];
-        
-        cell.slideBar.value = [[self touchIndicatorConfig][@"color"][@"alpha"] floatValue];
-        cell.value.text = [NSString stringWithFormat:@"%.1f", cell.slideBar.value];
-
-        result = cell;
-    }
-    result.selectionStyle = UITableViewCellSelectionStyleNone;
-
-    return result;
-}
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath{
-    //[tableView deselectRowAtIndexPath:indexPath animated:NO];
-}
-
-// Override to support editing the table view.
-- (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
-
-}
-
-- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)thePickerView {
-     return 1;  // Or return whatever as you intend
-}
-
-- (NSInteger)pickerView:(UIPickerView *)thePickerView
-numberOfRowsInComponent:(NSInteger)component {
-     return colors.count;//Or, return as suitable for you...normally we use array for dynamic
-}
-
-- (NSString *)pickerView:(UIPickerView *)thePickerView
-             titleForRow:(NSInteger)row forComponent:(NSInteger)component {
-     return colorStrs[row];//Or, your suitable title; like Choice-a, etc.
-}
-
-- (void)pickerView:(UIPickerView *)pickerView didSelectRow:(NSInteger)row inComponent:(NSInteger)component {
-    // write to configuration file
-
-    CGFloat red = 0.0, green = 0.0, blue = 0.0, alpha = 0.0;
-
-    [colors[row] getRed:&red green:&green blue:&blue alpha:&alpha];
-
-    NSMutableDictionary *colorConfig = [self touchIndicatorConfig][@"color"];
-    colorConfig[@"r"] = @(red*255);
-    colorConfig[@"g"] = @(green*255);
-    colorConfig[@"b"] = @(blue*255);
-        
-    if (![config writeToFile:SPRINGBOARD_CONFIG_PATH atomically:YES])
-    {
-        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Cannot set color. Unable to write configuration file" buttonString:@"OK"];
-        return;
-    }
-
-    
-    // restart touch indicator if touch indicator is on
-    if (isShowing)
-    {
-        [springBoardSocket send:@"262\r\n"]; // reload config
-    }
-
-}
-
-- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
-}
-
-- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath
-{
-   return NO;
-}
-/*
-#pragma mark - Navigation
-
-// In a storyboard-based application, you will often want to do a little preparation before navigation
-- (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(id)sender {
-    // Get the new view controller using [segue destinationViewController].
-    // Pass the selected object to the new view controller.
-}
-*/
 
 @end

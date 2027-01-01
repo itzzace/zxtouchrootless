@@ -45,6 +45,9 @@
     [_playButton setImage:playImage forState:UIControlStateNormal];
     _playButton.tintColor = [UIColor systemGreenColor];
     _playButton.backgroundColor = [UIColor clearColor];
+    // Long names end before the play button instead of running under it.
+    [self.scriptTitle setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [self.scriptTitle.trailingAnchor constraintLessThanOrEqualToAnchor:_playButton.leadingAnchor constant:-10].active = YES;
 
     for (UIView *view in self.contentView.subviews) {
         if ([view isKindOfClass:[UIButton class]] && view != _playButton) {

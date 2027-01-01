@@ -110,7 +110,7 @@ Double-click volume down to open or close the panel.
 - Tap ••• next to a script to choose how many times it runs, how long it waits between runs and, for recordings, how fast it plays
 - The button at the top records, saves the recording, or stops the script that is running
 - Drag the top of the panel to move it
-- Settings, then Dark Mode, toggles the dark theme for both the app and the panel
+- Settings, then Theme, sets light, dark, or the same as the device for both the app and the panel
 
 ### Scripts and examples
 
@@ -130,7 +130,7 @@ Tap a `.bdl` bundle whose entry file is a raw recording to open its timeline edi
 
 ### Remote dashboard
 
-Enable Settings, then Web Server, and tap the dashboard URL row to copy the private address. Open that address from a phone, tablet, or computer on the same Wi-Fi network.
+Enable Settings, then Web Dashboard, and tap the dashboard URL row to copy the private address. Open that address from a phone, tablet, or computer on the same Wi-Fi network.
 
 Scripts searches and filters the library, runs or stops scripts, downloads entries, and controls recording. Assets uploads files such as image-matching templates into a selected script bundle. Logs follows, filters, copies, exports, or clears runtime output. Device shows live service state, display size, orientation, battery, foreground app, and server diagnostics.
 
@@ -138,7 +138,7 @@ The URL contains a private access token. Do not share it outside your local netw
 
 ### Automation triggers
 
-Open Settings, then Automation, in the app to assign actions to button click patterns. Volume Up, Volume Down, and the Home Button can each be set to 1-5 clicks and run Smart Toggle, Toggle Panel, Stop Script, Toggle Recording, or a selected `.bdl` script.
+Open Settings, then Automation, in the app to assign actions to button click patterns. Volume Up, Volume Down, and the Home Button can each be set to 1-5 clicks and run Open Panel or Stop, Toggle Panel, Stop Script, Toggle Recording, or a selected `.bdl` script.
 
 ---
 

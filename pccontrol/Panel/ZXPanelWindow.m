@@ -49,15 +49,15 @@ static CGFloat angleForOrientation(UIInterfaceOrientation orientation)
         _window.rootViewController.view.backgroundColor = UIColor.clearColor;
         [_window.rootViewController.view addSubview:_panel];
     }
-    _window.overrideUserInterfaceStyle = self.dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+    _window.overrideUserInterfaceStyle = self.style;
     _window.hidden = NO;
     [self updatePlacement];
 }
 
-- (void)setDark:(BOOL)dark
+- (void)setStyle:(UIUserInterfaceStyle)style
 {
-    _dark = dark;
-    _window.overrideUserInterfaceStyle = dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+    _style = style;
+    _window.overrideUserInterfaceStyle = style;
 }
 
 - (void)hide { _window.hidden = YES; }

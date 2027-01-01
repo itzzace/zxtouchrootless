@@ -6,10 +6,10 @@
 @interface PopupWindow : NSObject
 - (void) show;
 - (void) hide;
-- (void) setDarkMode:(BOOL)dark;
+- (void) updateTheme;
 - (BOOL) isShown;
 @end
 
-void applyPanelDarkMode(BOOL dark);
+void updatePanelTheme();
 
 #endif

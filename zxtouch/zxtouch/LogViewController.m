@@ -20,6 +20,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    _textView.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular];
     [self refrshTextView];
     refreshTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(refrshTextView) userInfo:nil repeats:YES];
 }

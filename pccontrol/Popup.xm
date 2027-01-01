@@ -1,6 +1,7 @@
 #import "Popup.h"
 #include <roothide.h>
 #import "Panel/ZXPanelWindow.h"
+#import "../zxtouch/zxtouch/AppearanceSetting.h"
 #import "Screen.h"
 #import "Record.h"
 #include "Play.h"
@@ -43,8 +44,7 @@ static NSString *const kPanelOptionsKey = @"panel_options";
     isShown = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!isShown) return;
-        NSDictionary *config = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/ZXTouch/config/tweak/config.plist"];
-        _window.dark = [config[@"dark_mode"] boolValue];
+        [self readTheme];
         [_window.panel showTopFolder];
         [self refresh];
         [_window showInScene:[self scene]];
@@ -69,8 +69,12 @@ static NSString *const kPanelOptionsKey = @"panel_options";
 
 - (BOOL) isShown { return isShown; }
 
-- (void) setDarkMode:(BOOL)dark {
-    dispatch_async(dispatch_get_main_queue(), ^{ _window.dark = dark; });
+- (void) readTheme {
+    _window.style = ZXAppearanceStyle([NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/ZXTouch/config/tweak/config.plist"]);
+}
+
+- (void) updateTheme {
+    dispatch_async(dispatch_get_main_queue(), ^{ [self readTheme]; });
 }
 
 - (UIWindowScene *) scene {
@@ -180,7 +184,7 @@ static NSString *const kPanelOptionsKey = @"panel_options";
 
 @end
 
-void applyPanelDarkMode(BOOL dark) {
+void updatePanelTheme() {
     extern PopupWindow *popupWindow;
-    [popupWindow setDarkMode:dark];
+    [popupWindow updateTheme];
 }

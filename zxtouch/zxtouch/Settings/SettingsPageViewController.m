@@ -24,6 +24,7 @@
 #import "ConfigManager.h"
 #import "RemoteDashboardServer.h"
 #import "../RemoteControlSettings.h"
+#import "../AppearanceSetting.h"
 
 #define SETTING_CELL_SWITCH 0
 #define SETTING_CELL_ENTRY 1
@@ -58,15 +59,9 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     ConfigManager *configManager;
 }
 
-- (BOOL)darkModeEnabled {
-    id configValue = [configManager getValueFromKey:@"dark_mode"];
-    if (configValue) {
-        return [configValue boolValue];
-    }
-    BOOL legacyValue = [[NSUserDefaults standardUserDefaults] boolForKey:@"dark_mode"];
-    [configManager updateKey:@"dark_mode" forValue:@(legacyValue)];
-    [configManager save];
-    return legacyValue;
+- (NSString *)appearanceTitle {
+    UIUserInterfaceStyle style = ZXAppearanceStyle([NSDictionary dictionaryWithContentsOfFile:SPRINGBOARD_CONFIG_PATH]);
+    return style == UIUserInterfaceStyleDark ? @"Dark" : (style == UIUserInterfaceStyleLight ? @"Light" : @"Match Device");
 }
 
 - (NSString *)triggerActionTitle:(NSString *)action {
@@ -74,7 +69,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     if ([action isEqualToString:ZX_ACTION_STOP_SCRIPT]) return @"Stop Script";
     if ([action isEqualToString:ZX_ACTION_TOGGLE_RECORDING]) return @"Toggle Recording";
     if ([action isEqualToString:ZX_ACTION_RUN_SCRIPT]) return @"Run Default Script";
-    return @"Smart Toggle";
+    return @"Open Panel or Stop";
 }
 
 - (NSString *)triggerTitle:(NSString *)triggerKey {
@@ -121,13 +116,15 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 - (NSString *)triggerSummaryForKey:(NSString *)triggerKey {
     NSDictionary *trigger = [self triggerConfigForKey:triggerKey];
     if (![trigger[@"enabled"] boolValue]) return @"Off";
-    NSString *clickWord = [trigger[@"count"] intValue] == 1 ? @"click" : @"clicks";
+    int count = [trigger[@"count"] intValue];
+    NSString *clicks = count == 1 ? @"Click" : (count == 2 ? @"Double-click" : [NSString stringWithFormat:@"%d clicks", count]);
     NSString *actionTitle = [self triggerActionTitle:trigger[@"action"]];
     NSString *script = trigger[@"script"];
     if ([trigger[@"action"] isEqualToString:ZX_ACTION_RUN_SCRIPT] && [script length] > 0) {
         actionTitle = [NSString stringWithFormat:@"Run %@", [[script lastPathComponent] stringByDeletingPathExtension]];
     }
-    return [NSString stringWithFormat:@"%@ %@ -> %@", trigger[@"count"], clickWord, actionTitle];
+    if ([actionTitle isEqualToString:@"Open Panel or Stop"]) actionTitle = @"Panel or Stop"; // fits on one line
+    return [NSString stringWithFormat:@"%@: %@", clicks, actionTitle];
 }
 
 - (NSArray<NSString *> *)availableScriptPaths {
@@ -153,9 +150,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     if ([title containsString:@"Volume"]) return @"speaker.wave.2";
     if ([title containsString:@"Default Trigger"]) return @"play.square.stack";
     if ([title containsString:@"Switch App"]) return @"arrow.triangle.2.circlepath";
-    if ([title containsString:@"Example"]) return @"folder";
-    if ([title containsString:@"Registry"]) return @"list.bullet.rectangle";
-    if ([title containsString:@"Dark"]) return @"moon";
+    if ([title isEqualToString:@"Theme"]) return @"circle.lefthalf.filled";
     if ([title containsString:@"Finished"]) return @"checkmark.circle";
     if ([title containsString:@"Home"]) return @"circle.circle";
     return @"gearshape";
@@ -221,7 +216,6 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         showFinishedPopup = [[configManager getValueFromKey:@"show_script_finished_popup"] boolValue];
     }
 
-    BOOL darkMode = [self darkModeEnabled];
 
     // [@{"type": ?, @"title": ?, @"content": ?, ... more depends on the cell type}]
     //
@@ -238,12 +232,10 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         ],
         @[
             @{@"type": @(SETTING_CELL_SWITCH), @"title": NSLocalizedString(@"switchAppBeforePlaying", nil), @"switch_click_handler": NSStringFromSelector(@selector(handleSwitchAppBeforePlaying:)), @"switch_init_status": @(switchAppBeforeRunScript)},
-            @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Script Finished Popup", @"switch_click_handler": NSStringFromSelector(@selector(handleScriptFinishedPopupToggle:)), @"switch_init_status": @(showFinishedPopup)},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Example Scripts", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleExamplesTap:))},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Script Registry", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleRegistryTap:))}
+            @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Script Finished Popup", @"switch_click_handler": NSStringFromSelector(@selector(handleScriptFinishedPopupToggle:)), @"switch_init_status": @(showFinishedPopup)}
         ],
         @[
-            @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Dark Mode", @"switch_click_handler": NSStringFromSelector(@selector(handleDarkModeToggle:)), @"switch_init_status": @(darkMode)}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Theme", @"secondary_title": [self appearanceTitle], @"row_click_handler": NSStringFromSelector(@selector(handleThemeTap:))}
         ],
         @[
             @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
@@ -283,7 +275,6 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         showFinishedPopup = [[configManager getValueFromKey:@"show_script_finished_popup"] boolValue];
     }
 
-    BOOL darkMode = [self darkModeEnabled];
 
     sections = @[NSLocalizedString(@"remoteManagement", nil), NSLocalizedString(@"control", nil), @"Automation", NSLocalizedString(@"script", nil), @"Appearance", @"About"];
     cellsForEachSection = @[
@@ -299,12 +290,10 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         ],
         @[
             @{@"type": @(SETTING_CELL_SWITCH), @"title": NSLocalizedString(@"switchAppBeforePlaying", nil), @"switch_click_handler": NSStringFromSelector(@selector(handleSwitchAppBeforePlaying:)), @"switch_init_status": @(switchAppBeforeRunScript)},
-            @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Script Finished Popup", @"switch_click_handler": NSStringFromSelector(@selector(handleScriptFinishedPopupToggle:)), @"switch_init_status": @(showFinishedPopup)},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Example Scripts", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleExamplesTap:))},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Script Registry", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleRegistryTap:))}
+            @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Script Finished Popup", @"switch_click_handler": NSStringFromSelector(@selector(handleScriptFinishedPopupToggle:)), @"switch_init_status": @(showFinishedPopup)}
         ],
         @[
-            @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Dark Mode", @"switch_click_handler": NSStringFromSelector(@selector(handleDarkModeToggle:)), @"switch_init_status": @(darkMode)}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Theme", @"secondary_title": [self appearanceTitle], @"row_click_handler": NSStringFromSelector(@selector(handleThemeTap:))}
         ],
         @[
             @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
@@ -455,7 +444,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     [sheet addAction:[UIAlertAction actionWithTitle:@"Toggle Recording" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self setAction:ZX_ACTION_TOGGLE_RECORDING forTrigger:triggerKey];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Smart Toggle" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Open Panel or Stop" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self setAction:ZX_ACTION_SMART_TOGGLE forTrigger:triggerKey];
     }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -473,7 +462,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         message:@"Choose the action fired by the Double-click Volume Down event."
         preferredStyle:UIAlertControllerStyleActionSheet];
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Smart Toggle" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Open Panel or Stop" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self setVolumeAction:ZX_ACTION_SMART_TOGGLE];
     }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Toggle Panel" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -604,27 +593,34 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         buttonString:@"OK"];
 }
 
-- (void)handleDarkModeToggle:(UISwitch*)s {
-    BOOL dark = [s isOn];
-    [configManager updateKey:@"dark_mode" forValue:@(dark)];
-    [configManager save];
-
-    [[NSUserDefaults standardUserDefaults] setBool:dark forKey:@"dark_mode"];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-
-    // Apply to all app windows immediately (iOS 13+)
-    if (@available(iOS 13.0, *)) {
-        UIUserInterfaceStyle style = dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
-        for (UIWindowScene *scene in UIApplication.sharedApplication.connectedScenes) {
-            if ([scene isKindOfClass:[UIWindowScene class]]) {
-                for (UIWindow *win in ((UIWindowScene *)scene).windows) {
-                    win.overrideUserInterfaceStyle = style;
-                }
-            }
-        }
+- (void)handleThemeTap:(TableViewCellWithEntry *)cell {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Theme" message:@"Used by the app and the panel."
+        preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *choices = @[@[@"Match Device", @"device"], @[@"Light", @"light"], @[@"Dark", @"dark"]];
+    for (NSArray *choice in choices) {
+        [sheet addAction:[UIAlertAction actionWithTitle:choice[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self setAppearance:choice[1]];
+        }]];
     }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = cell;
+    sheet.popoverPresentationController.sourceRect = cell.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
 
-    // Notify SpringBoard to apply dark mode to the panel (command 903)
+- (void)setAppearance:(NSString *)choice {
+    // Read again first, because other screens write to the same file.
+    configManager = [[ConfigManager alloc] initWithPath:SPRINGBOARD_CONFIG_PATH];
+    [configManager updateKey:ZX_APPEARANCE_KEY forValue:choice];
+    [configManager save];
+    UIUserInterfaceStyle style = ZXAppearanceStyle([NSDictionary dictionaryWithContentsOfFile:SPRINGBOARD_CONFIG_PATH]);
+    for (UIWindowScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        for (UIWindow *window in scene.windows) window.overrideUserInterfaceStyle = style;
+    }
+    [self reloadSettingsModel];
+
+    // 903 tells the panel to read the setting again.
     Socket *socket = [[Socket alloc] init];
     [socket connect:@"127.0.0.1" byPort:6000];
     [socket send:@"903"];
@@ -637,21 +633,6 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     [Util showAlertBoxWithOneOption:self title:@"ZXTouch Rootless"
         message:@"Rootless and roothide port for iOS 15 to 18, by itzzace.\n\nBased on ZXTouch by xuan32546.\n\nhttps://github.com/itzzace/zxtouchrootless"
         buttonString:@"OK"];
-}
-
-- (void)handleExamplesTap:(TableViewCellWithEntry*)cell {
-    NSArray *examples = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:EXAMPLE_SCRIPTS_PATH error:nil];
-    NSString *message = [NSString stringWithFormat:@"%lu bundled examples installed in:\n%@", (unsigned long)examples.count, EXAMPLE_SCRIPTS_PATH];
-    [Util showAlertBoxWithOneOption:self title:@"Example Scripts" message:message buttonString:@"OK"];
-}
-
-- (void)handleRegistryTap:(TableViewCellWithEntry*)cell {
-    NSDictionary *registry = [NSDictionary dictionaryWithContentsOfFile:SCRIPT_REGISTRY_PATH];
-    NSString *version = registry[@"version"] ?: @"missing";
-    NSString *examplesPath = registry[@"examplesPath"] ?: EXAMPLE_SCRIPTS_PATH;
-    NSArray *scripts = registry[@"scripts"] ?: @[];
-    NSString *message = [NSString stringWithFormat:@"Registry version: %@\nScripts: %lu\nExamples: %@", version, (unsigned long)scripts.count, examplesPath];
-    [Util showAlertBoxWithOneOption:self title:@"Script Registry" message:message buttonString:@"OK"];
 }
 
 - (void)handleTouchIndicatorWithEntryCellInstance:(TableViewCellWithEntry*)cell {
