@@ -26,6 +26,8 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    // The red accent would make these look like delete buttons.
+    self.view.tintColor = [UIColor labelColor];
     self.preferredContentSize = CGSizeMake(300, 200);
     // Do any additional setup after loading the view from its nib.
 }

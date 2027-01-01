@@ -144,6 +144,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 }
 
 - (NSString *)iconNameForCellTitle:(NSString *)title {
+    if ([title hasPrefix:@"ZXTouch"]) return @"info.circle";
     if ([title containsString:@"Web"]) return @"globe";
     if ([title isEqualToString:@"Remote Control"]) return @"antenna.radiowaves.left.and.right";
     if ([title isEqualToString:@"Password"]) return @"key";
@@ -155,7 +156,8 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     if ([title containsString:@"Example"]) return @"folder";
     if ([title containsString:@"Registry"]) return @"list.bullet.rectangle";
     if ([title containsString:@"Dark"]) return @"moon";
-    if ([title containsString:@"ZXTouch"]) return @"info.circle";
+    if ([title containsString:@"Finished"]) return @"checkmark.circle";
+    if ([title containsString:@"Home"]) return @"circle.circle";
     return @"gearshape";
 }
 
@@ -237,14 +239,14 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         @[
             @{@"type": @(SETTING_CELL_SWITCH), @"title": NSLocalizedString(@"switchAppBeforePlaying", nil), @"switch_click_handler": NSStringFromSelector(@selector(handleSwitchAppBeforePlaying:)), @"switch_init_status": @(switchAppBeforeRunScript)},
             @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Script Finished Popup", @"switch_click_handler": NSStringFromSelector(@selector(handleScriptFinishedPopupToggle:)), @"switch_init_status": @(showFinishedPopup)},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Example Scripts", @"secondary_title": EXAMPLE_SCRIPTS_PATH, @"row_click_handler": NSStringFromSelector(@selector(handleExamplesTap:))},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Script Registry", @"secondary_title": SCRIPT_REGISTRY_PATH, @"row_click_handler": NSStringFromSelector(@selector(handleRegistryTap:))}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Example Scripts", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleExamplesTap:))},
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Script Registry", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleRegistryTap:))}
         ],
         @[
             @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Dark Mode", @"switch_click_handler": NSStringFromSelector(@selector(handleDarkModeToggle:)), @"switch_init_status": @(darkMode)}
         ],
         @[
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"iOS 15-18 port by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
         ]
     ];
      
@@ -298,14 +300,14 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         @[
             @{@"type": @(SETTING_CELL_SWITCH), @"title": NSLocalizedString(@"switchAppBeforePlaying", nil), @"switch_click_handler": NSStringFromSelector(@selector(handleSwitchAppBeforePlaying:)), @"switch_init_status": @(switchAppBeforeRunScript)},
             @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Script Finished Popup", @"switch_click_handler": NSStringFromSelector(@selector(handleScriptFinishedPopupToggle:)), @"switch_init_status": @(showFinishedPopup)},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Example Scripts", @"secondary_title": EXAMPLE_SCRIPTS_PATH, @"row_click_handler": NSStringFromSelector(@selector(handleExamplesTap:))},
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Script Registry", @"secondary_title": SCRIPT_REGISTRY_PATH, @"row_click_handler": NSStringFromSelector(@selector(handleRegistryTap:))}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Example Scripts", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleExamplesTap:))},
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"Script Registry", @"secondary_title": @"", @"row_click_handler": NSStringFromSelector(@selector(handleRegistryTap:))}
         ],
         @[
             @{@"type": @(SETTING_CELL_SWITCH), @"title": @"Dark Mode", @"switch_click_handler": NSStringFromSelector(@selector(handleDarkModeToggle:)), @"switch_init_status": @(darkMode)}
         ],
         @[
-            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"iOS 15-18 port by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
+            @{@"type": @(SETTING_CELL_ENTRY), @"title": @"ZXTouch Rootless 1.1.0", @"secondary_title": @"by itzzace", @"row_click_handler": NSStringFromSelector(@selector(handleCreditsTap:))}
         ]
     ];
     [_tableView reloadData];
@@ -564,7 +566,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 - (void)handleRemotePasswordTap:(TableViewCellWithEntry *)cell {
     NSString *host = [NSURL URLWithString:ZXRemoteDashboardURL()].host ?: @"device address";
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Remote Control Password"
-        message:[NSString stringWithFormat:@"Scripts on other devices need this to control %@. Scripts on this device do not.\n\nUse any password you like, or leave it blank for none. With none, anyone on your Wi-Fi can control this device. Do not reuse one from another account.", host]
+        message:[NSString stringWithFormat:@"Needed to control %@ from another device. Leave it blank to let anyone on your Wi-Fi in.", host]
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.text = ZXRemoteControlPassword();
@@ -587,7 +589,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
             UIPasteboard.generalPasteboard.string = ZXRemoteControlPassword();
         }]];
     }
-    [alert addAction:[UIAlertAction actionWithTitle:@"New Random Password" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:@"New Random" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self saveRemoteControl:YES password:ZXRemoteControlRandomPassword()];
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];

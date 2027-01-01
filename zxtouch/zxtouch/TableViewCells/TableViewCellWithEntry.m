@@ -32,6 +32,10 @@
             constraint.constant = 14;
         }
     }
+    // A long value is cut short instead of being drawn over the title.
+    [self.title setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self.subTitle setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [self.subTitle.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.title.trailingAnchor constant:10].active = YES;
 }
 
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated {

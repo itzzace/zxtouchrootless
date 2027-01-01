@@ -87,24 +87,19 @@
     }
     
     
-    BOOL isDir = NO;
-    for (NSString *fileName in files)
+    // Folders first, then everything else, both in the order Files would use.
+    NSMutableArray *folders = [NSMutableArray array], *others = [NSMutableArray array];
+    for (NSString *fileName in [files sortedArrayUsingSelector:@selector(localizedStandardCompare:)])
     {
-        if ([[fileName substringWithRange:NSMakeRange(0, 1)] isEqualToString:@"."])
-        {
-            continue;
-        }
+        if ([fileName hasPrefix:@"."]) continue;
         NSString *filePath = [NSString stringWithFormat:@"%@/%@", path, fileName];
-        if (![[fileName pathExtension] isEqualToString:@"bdl"] && [[NSFileManager defaultManager] fileExistsAtPath:filePath isDirectory:&isDir] && isDir)
-        {
-            [arr insertObject:filePath atIndex:0];
-        }
-        else
-        {
-            [arr addObject:filePath];
-        }
+        BOOL isDir = NO;
+        [[NSFileManager defaultManager] fileExistsAtPath:filePath isDirectory:&isDir];
+        [(isDir && ![fileName.pathExtension isEqualToString:@"bdl"] ? folders : others) addObject:filePath];
     }
-    
+    [arr addObjectsFromArray:folders];
+    [arr addObjectsFromArray:others];
+
     return YES;
 }
 
@@ -136,24 +131,6 @@
         [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"notifyDoubleClickVolumnBtn"];
         [[NSUserDefaults standardUserDefaults] synchronize];
     }
-    
-    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"ZXTouchAlreadyLaunchedv0.0.6"])
-    {
-        
-        UIAlertController* alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"newFeatures", nil)
-                                                                       message:NSLocalizedString(@"006features", nil)
-                                       preferredStyle:UIAlertControllerStyleAlert];
-         
-        UIAlertAction* defaultAction = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault
-           handler:^(UIAlertAction * action) {}];
-         
-        [alert addAction:defaultAction];
-        [self presentViewController:alert animated:YES completion:nil];
-        
-        [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"ZXTouchAlreadyLaunchedv0.0.6"];
-        [[NSUserDefaults standardUserDefaults] synchronize];
-    }
-    
     
     scriptList = [self updateScriptList];
     
@@ -297,7 +274,8 @@
         
         
         [scriptBundleContentViewController setFolder:path];
-        scriptBundleContentViewController.title = [path lastPathComponent];
+        NSString *folderName = [path lastPathComponent];
+        scriptBundleContentViewController.title = [folderName.pathExtension isEqualToString:@"bdl"] ? folderName.stringByDeletingPathExtension : folderName;
 
         [self.navigationController pushViewController:scriptBundleContentViewController animated:YES];
         return;

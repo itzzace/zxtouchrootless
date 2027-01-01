@@ -115,7 +115,7 @@
                         <constraints>
                             <constraint firstItem="TY6-Ja-nVr" firstAttribute="trailing" secondItem="4G3-3L-n8b" secondAttribute="trailing" id="3ja-kL-zu9"/>
                             <constraint firstItem="4G3-3L-n8b" firstAttribute="top" secondItem="TY6-Ja-nVr" secondAttribute="top" id="3vd-0v-A8b"/>
-                            <constraint firstItem="TY6-Ja-nVr" firstAttribute="bottom" secondItem="4G3-3L-n8b" secondAttribute="bottom" id="ebF-0E-PeS"/>
+                            <constraint firstAttribute="bottom" secondItem="4G3-3L-n8b" secondAttribute="bottom" id="ebF-0E-PeS"/>
                             <constraint firstItem="4G3-3L-n8b" firstAttribute="leading" secondItem="TY6-Ja-nVr" secondAttribute="leading" id="gDj-X0-7Wf"/>
                         </constraints>
                     </view>
@@ -162,7 +162,7 @@
                         <viewLayoutGuide key="safeArea" id="t8G-LP-iet"/>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
                         <constraints>
-                            <constraint firstItem="owK-Cn-gTP" firstAttribute="bottom" secondItem="t8G-LP-iet" secondAttribute="bottom" id="CZu-Pb-SeQ"/>
+                            <constraint firstItem="owK-Cn-gTP" firstAttribute="bottom" secondItem="jdt-df-Nff" secondAttribute="bottom" id="CZu-Pb-SeQ"/>
                             <constraint firstItem="owK-Cn-gTP" firstAttribute="top" secondItem="t8G-LP-iet" secondAttribute="top" id="SiN-gC-IQa"/>
                             <constraint firstItem="owK-Cn-gTP" firstAttribute="leading" secondItem="t8G-LP-iet" secondAttribute="leading" id="c1i-Tj-aad"/>
                             <constraint firstItem="owK-Cn-gTP" firstAttribute="centerX" secondItem="jdt-df-Nff" secondAttribute="centerX" id="weA-du-8tj"/>

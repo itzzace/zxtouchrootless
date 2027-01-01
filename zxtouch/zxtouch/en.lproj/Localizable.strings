@@ -5,8 +5,8 @@
   Created by Jason on 2020/12/31.
   
 */
-"prompt" = "Prompt";
-"showPopUpWindow" = "Double click volume down button in any application to show pop-up window.";
+"prompt" = "Open the panel anywhere";
+"showPopUpWindow" = "Double-click volume down in any app to open the ZXTouch panel.";
 "error" = "Error";
 "createFolderPathNotSet" = "Cannot create folder. Path is NULL. Please contact me on Github or Discord.";
 "createFolderEmptyName" = "Please input folder name.";
@@ -18,16 +18,13 @@
 "createScriptFailed" = "Unable to create script, reason: ";
 "createScriptEmptyName" = "Please input script name.";
 
-"newFeatures" = "New Fetures";
-"006features" = "1. Added zxtouch python library support (see example scripts)\n2. Bottom/left/right toasts\n3. Added log/add buttons\n4. UI Updates\n5. All example scripts have been updated\n6. Fixes bugs";
-
 "commonSoon" = "Coming soon. Thanks for your patience";
 
 "webServer" = "Web Server";
 "touchIndicator" = "Touch Indicator";
 
-"remoteManagement" = "REMOTE MANAGEMENT";
-"control" = "CONTROL";
+"remoteManagement" = "Remote Management";
+"control" = "Control";
 "alpha" = "Alpha";
 
 "speed" = "Play Speed(only supports recording now)";
@@ -59,6 +56,6 @@
 
 "switchAppBeforePlaying" = "Switch App Before Playing";
 
-"script" = "SCRIPT";
+"script" = "Scripts";
 
-"doubleClickShowPopup" = "Double Click Volume Down To Show Panel";
+"doubleClickShowPopup" = "Volume Down Opens Panel";

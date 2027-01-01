@@ -99,7 +99,8 @@
     filePath = path;
     
     BOOL isDir = NO;
-    _scriptTitle.text = [path lastPathComponent];
+    NSString *name = [path lastPathComponent];
+    _scriptTitle.text = [name.pathExtension isEqualToString:@"bdl"] ? name.stringByDeletingPathExtension : name;
     [self showButton];
 
     if ([[path pathExtension] isEqualToString:@"bdl"]) // is script. can play

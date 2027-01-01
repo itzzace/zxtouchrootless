@@ -29,6 +29,9 @@
             constraint.constant = 52;
         }
     }
+    // Long titles end before the switch instead of running under it.
+    [self.title setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [self.title.trailingAnchor constraintLessThanOrEqualToAnchor:self.switchBtn.leadingAnchor constant:-10].active = YES;
 }
 
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated {
