@@ -1,6 +1,6 @@
 {
   "minVersion": "0.1",
-  "headerImage": "https://epic0001.github.io/zxtouchrootless/header.png",
+  "headerImage": "https://itzzace.github.io/zxtouchrootless/header.png",
   "tintColor": "#58a6ff",
   "tabs": [
     {
@@ -20,13 +20,13 @@
         {
           "viewClass": "DepictionTableButtonView",
           "title": "GitHub Repository",
-          "action": "https://github.com/Epic0001/zxtouchrootless",
+          "action": "https://github.com/itzzace/zxtouchrootless",
           "openExternal": true
         },
         {
           "viewClass": "DepictionTableButtonView",
           "title": "Documentation",
-          "action": "https://epic0001.github.io/zxtouchrootless",
+          "action": "https://itzzace.github.io/zxtouchrootless",
           "openExternal": true
         }
       ]

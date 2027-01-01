@@ -14,9 +14,9 @@ Description: iOS 15-16 roothide touch simulation (Serotonin)
 Tag: role::developer
 Author: Epic0001
 Name: ZXTouch (Roothide)
-Homepage: https://epic0001.github.io/zxtouchrootless
-Depiction: https://epic0001.github.io/zxtouchrootless
-SileoDepiction: https://epic0001.github.io/zxtouchrootless/depiction.json
+Homepage: https://itzzace.github.io/zxtouchrootless
+Depiction: https://itzzace.github.io/zxtouchrootless
+SileoDepiction: https://itzzace.github.io/zxtouchrootless/depiction.json
 
 Package: com.zjx.ioscontrol
 Version: 1.1.0
@@ -34,6 +34,6 @@ Description: iOS 15-18 rootless touch simulation (Dopamine, Dopamine 3, NathanLR
 Tag: role::developer
 Author: Epic0001
 Name: ZXTouch
-Homepage: https://epic0001.github.io/zxtouchrootless
-Depiction: https://epic0001.github.io/zxtouchrootless
-SileoDepiction: https://epic0001.github.io/zxtouchrootless/depiction.json
+Homepage: https://itzzace.github.io/zxtouchrootless
+Depiction: https://itzzace.github.io/zxtouchrootless
+SileoDepiction: https://itzzace.github.io/zxtouchrootless/depiction.json
