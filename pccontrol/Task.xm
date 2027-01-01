@@ -19,6 +19,8 @@
 #include "UpdateCache.h"
 #include "Screen.h"
 #include "Runner.h"
+#include "DeviceControl.h"
+#include "Scheduler.h"
 #include <limits.h>
 #include <stdlib.h>
 
@@ -421,6 +423,15 @@ void processTask(UInt8 *buff, CFWriteStreamRef writeStreamRef, volatile sig_atom
                     CGImageRelease(screenshot);
                 }
             }
+        }
+    }
+    else if (taskType == TASK_DEVICE_CONTROL || taskType == TASK_SCHEDULE)
+    {
+        @autoreleasepool {
+            NSError *err = nil;
+            NSString *result = taskType == TASK_SCHEDULE ? zxScheduleFromRawData(eventData, &err) : zxDeviceControlFromRawData(eventData, &err);
+            NSString *reply = err ? [err localizedDescription] : [NSString stringWithFormat:@"0;;%@\r\n", result ?: @""];
+            notifyClient((UInt8*)[reply UTF8String], writeStreamRef);
         }
     }
     else if (taskType == TASK_UPDATE_CACHE)

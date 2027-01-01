@@ -32,6 +32,10 @@
 #define TASK_RUN_SHELL_TIMEOUT 32
 // Password check, handled in SocketServer.xm before anything else. See RemoteAuth.h.
 #define TASK_AUTH 33
+// Apps, buttons and the lock screen. See DeviceControl.h.
+#define TASK_DEVICE_CONTROL 34
+// Scripts that start by themselves. See Scheduler.h.
+#define TASK_SCHEDULE 35
 
 
 // Used only by zxtouch-runner on its own connection. See Runner.h.

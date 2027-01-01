@@ -35,6 +35,8 @@
 #include "Record.h"
 #include "Toast.h"
 #include "Play.h"
+#include "DeviceControl.h"
+#include "Scheduler.h"
 #include "TouchIndicator/TouchIndicatorWindow.h"
 #include <roothide.h>
 
@@ -303,7 +305,7 @@ static void popupWindowCallBack(void* target, void* refcon, IOHIDServiceRef serv
         {
             long usage = IOHIDEventGetIntegerValue(event, kIOHIDEventFieldKeyboardUsage);
             NSString *triggerKey = triggerKeyForKeyboardUsage(usage);
-            if (triggerKey) handleConfiguredTriggerClick(triggerKey);
+            if (triggerKey && !zxButtonPressIsOurs(usage)) handleConfiguredTriggerClick(triggerKey);
         }
     }
 }
@@ -396,6 +398,8 @@ Boolean init()
             call_system("chown -R mobile:mobile /var/mobile/Library/ZXTouch");
             [@"7-before-socketServer" writeToFile:@"/var/mobile/d7.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
+            // After the socket, because scripts need it.
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_global_queue(0, 0), ^{ zxStartScheduler(); });
             socketServer();
         });
     });

@@ -36,6 +36,7 @@
 		965E8CCA25B36A0F00FDD35C /* LogViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 965E8CCC25B36A0F00FDD35C /* LogViewController.xib */; };
 		966598CE25BD4E3000F18DEB /* TableViewCellWithSingleButton.m in Sources */ = {isa = PBXBuildFile; fileRef = 966598CC25BD4E3000F18DEB /* TableViewCellWithSingleButton.m */; };
 		966598CF25BD4E3000F18DEB /* TableViewCellWithSingleButton.xib in Resources */ = {isa = PBXBuildFile; fileRef = 966598CD25BD4E3000F18DEB /* TableViewCellWithSingleButton.xib */; };
+		A7C0DE0127F0000000000001 /* ScheduleViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0127F0000000000002 /* ScheduleViewController.m */; };
 		966598DC25BD5DF900F18DEB /* PlaySettingsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 966598DA25BD5DF900F18DEB /* PlaySettingsViewController.m */; };
 		966598ED25BD6DF900F18DEB /* TableViewCellWithInput.m in Sources */ = {isa = PBXBuildFile; fileRef = 966598EB25BD6DF900F18DEB /* TableViewCellWithInput.m */; };
 		966598EE25BD6DF900F18DEB /* TableViewCellWithInput.xib in Resources */ = {isa = PBXBuildFile; fileRef = 966598EC25BD6DF900F18DEB /* TableViewCellWithInput.xib */; };
@@ -201,6 +202,8 @@
 		966598CB25BD4E3000F18DEB /* TableViewCellWithSingleButton.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TableViewCellWithSingleButton.h; sourceTree = "<group>"; };
 		966598CC25BD4E3000F18DEB /* TableViewCellWithSingleButton.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TableViewCellWithSingleButton.m; sourceTree = "<group>"; };
 		966598CD25BD4E3000F18DEB /* TableViewCellWithSingleButton.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = TableViewCellWithSingleButton.xib; sourceTree = "<group>"; };
+		A7C0DE0127F0000000000002 /* ScheduleViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScheduleViewController.m; sourceTree = "<group>"; };
+		A7C0DE0127F0000000000003 /* ScheduleViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScheduleViewController.h; sourceTree = "<group>"; };
 		966598D925BD5DF900F18DEB /* PlaySettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlaySettingsViewController.h; sourceTree = "<group>"; };
 		966598DA25BD5DF900F18DEB /* PlaySettingsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PlaySettingsViewController.m; sourceTree = "<group>"; };
 		966598EA25BD6DF900F18DEB /* TableViewCellWithInput.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TableViewCellWithInput.h; sourceTree = "<group>"; };
@@ -360,6 +363,8 @@
 		961B79A725C1AC190083DC41 /* ScriptPlaySettings */ = {
 			isa = PBXGroup;
 			children = (
+				A7C0DE0127F0000000000003 /* ScheduleViewController.h */,
+				A7C0DE0127F0000000000002 /* ScheduleViewController.m */,
 				966598D925BD5DF900F18DEB /* PlaySettingsViewController.h */,
 				966598DA25BD5DF900F18DEB /* PlaySettingsViewController.m */,
 				961B79A825C1ACC20083DC41 /* PlaySettingsNavigationController.h */,
@@ -859,6 +864,7 @@
 				96D3EE3A25C1C009002B0000 /* ScriptPlaySettingsActivatorViewController.m in Sources */,
 				964DF11325B9D87E006061B4 /* GCDWebServerDataRequest.m in Sources */,
 				964DF10B25B9D87E006061B4 /* GCDWebServer.m in Sources */,
+				A7C0DE0127F0000000000001 /* ScheduleViewController.m in Sources */,
 				966598DC25BD5DF900F18DEB /* PlaySettingsViewController.m in Sources */,
 				9684FFE025B84AE200549FC8 /* TableViewCellWithSwitch.m in Sources */,
 				96D3EE4225C1C9FE002B0000 /* TableViewCellSingleChoice.m in Sources */,

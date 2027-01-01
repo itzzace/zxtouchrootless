@@ -79,7 +79,7 @@
     else [ZXScriptStatus play:filePath completion:finished];
 }
 
-- (void)setRunning:(BOOL)running detail:(NSString *)detail {
+- (void)setRunning:(BOOL)running detail:(NSString *)detail active:(BOOL)active {
     isRunning = running;
     [_playButton setImage:[self symbolNamed:running ? @"stop.circle.fill" : @"play.circle.fill" fallback:@"play-icon"] forState:UIControlStateNormal];
     _playButton.tintColor = running ? [UIColor colorNamed:@"AccentColor"] : [UIColor systemGreenColor];
@@ -92,7 +92,6 @@
     if (!detailLabel) {
         detailLabel = [[UILabel alloc] init];
         detailLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-        detailLabel.textColor = [UIColor systemGreenColor];
         detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
         [self.contentView addSubview:detailLabel];
         [NSLayoutConstraint activateConstraints:@[
@@ -102,6 +101,7 @@
         ]];
     }
     detailLabel.text = detail;
+    detailLabel.textColor = active ? [UIColor systemGreenColor] : [UIColor secondaryLabelColor];
     // Makes room for the second line.
     _scriptTitle.transform = detail ? CGAffineTransformMakeTranslation(0, -9) : CGAffineTransformIdentity;
 }

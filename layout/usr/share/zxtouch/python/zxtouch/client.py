@@ -9,11 +9,12 @@ from zxtouch import kbdtasktypes
 from zxtouch import deviceinfotasktypes
 from zxtouch import colorsearchtasktypes
 from zxtouch.auth import ZXTouchAuthError, authenticate
+from zxtouch.control import DeviceCommands
 from zxtouch.easy import EasyCommands, Match
 from zxtouch.video import VideoFrame, VideoProtocolError, VideoStream
 
 
-class zxtouch(EasyCommands):
+class zxtouch(EasyCommands, DeviceCommands):
     def __init__(self, ip, port=6000, password=None):
         """Connect to ZXTouch.
 

@@ -14,6 +14,8 @@
 #import "ImageViewerViewController.h"
 #include "Config.h"
 #import "ScriptPlaySettings/PlaySettingsNavigationController.h"
+#import "ScriptPlaySettings/ScheduleViewController.h"
+#import "ScriptSchedule.h"
 #import "Util.h"
 
 @interface ScriptListViewController ()
@@ -28,6 +30,7 @@
     AdderPopOverViewController *adder;
     NSTimer *statusTimer;
     ZXScriptStatus *status;
+    NSDictionary<NSString *, NSDictionary *> *schedule;
 }
 
 
@@ -249,6 +252,7 @@
         ScriptListViewController *list = weakSelf;
         if (!list) return;
         list->status = latest;
+        list->schedule = ZXScheduleRead();
         for (NSIndexPath *indexPath in list._scriptListTableView.indexPathsForVisibleRows) {
             ScriptListTableCell *cell = [list._scriptListTableView cellForRowAtIndexPath:indexPath];
             if (indexPath.row < list->scriptList.count) [list showStatusInCell:cell path:list->scriptList[indexPath.row]];
@@ -259,12 +263,14 @@
 - (void)showStatusInCell:(ScriptListTableCell *)cell path:(NSString *)path {
     path = path.stringByStandardizingPath;
     BOOL running = status.running && [status.path isEqualToString:path];
-    NSString *detail = running ? status.text : nil;
+    BOOL inside = status.running && [status.path hasPrefix:[path stringByAppendingString:@"/"]];
+    NSString *detail = nil;
+    if (running) detail = status.text;
     // A folder says which script inside it is running.
-    if (status.running && [status.path hasPrefix:[path stringByAppendingString:@"/"]]) {
-        detail = [NSString stringWithFormat:@"%@: %@", status.text, status.path.lastPathComponent.stringByDeletingPathExtension];
-    }
-    [cell setRunning:running detail:detail];
+    else if (inside) detail = [NSString stringWithFormat:@"%@: %@", status.text, status.path.lastPathComponent.stringByDeletingPathExtension];
+    // Otherwise, say when it will run by itself.
+    else if (schedule[path]) detail = ZXScheduleText(schedule[path]);
+    [cell setRunning:running detail:detail active:running || inside];
 }
 
 #pragma mark - The ••• menu
@@ -279,6 +285,7 @@
     NSMutableArray *items = [NSMutableArray array];
     if ([path.pathExtension isEqualToString:@"bdl"]) {
         [items addObject:item(NSLocalizedString(@"playSettings", nil), @"slider.horizontal.3", ^(ScriptListViewController *list) { [list showPlaySettings:path]; })];
+        [items addObject:item(@"Schedule", @"clock", ^(ScriptListViewController *list) { [list showSchedule:path]; })];
     }
     [items addObject:item(NSLocalizedString(@"rename", nil), @"pencil", ^(ScriptListViewController *list) { [list rename:path]; })];
     [items addObject:item(@"Duplicate", @"plus.square.on.square", ^(ScriptListViewController *list) { [list duplicate:path]; })];
@@ -305,6 +312,12 @@
     [self presentViewController:settings animated:YES completion:nil];
 }
 
+- (void)showSchedule:(NSString *)path {
+    __weak typeof(self) weakSelf = self;
+    ScheduleViewController *page = [[ScheduleViewController alloc] initWithScript:path saved:^{ [weakSelf updateStatus]; }];
+    [self presentViewController:[[UINavigationController alloc] initWithRootViewController:page] animated:YES completion:nil];
+}
+
 - (void)rename:(NSString *)path {
     NSString *extension = path.pathExtension;
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"rename", nil) message:nil preferredStyle:UIAlertControllerStyleAlert];
@@ -325,6 +338,7 @@
         NSError *error = nil;
         if (![[NSFileManager defaultManager] moveItemAtPath:path toPath:target error:&error]) { [self showError:error.localizedDescription]; return; }
         [self movePlaySettingsFrom:path to:target];
+        ZXScheduleMove(path, target);
         [self refreshTable];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -392,7 +406,8 @@
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         NSError *error = nil;
-        if (![[NSFileManager defaultManager] removeItemAtPath:path error:&error]) [self showError:error.localizedDescription];
+        if ([[NSFileManager defaultManager] removeItemAtPath:path error:&error]) ZXScheduleMove(path, nil);
+        else [self showError:error.localizedDescription];
         [self refreshTable];
     }]];
     [self presentViewController:alert animated:YES completion:nil];

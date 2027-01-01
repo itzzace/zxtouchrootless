@@ -202,6 +202,9 @@ server: 0\r\n                        (or -1;;<message>\r\n, then it disconnects)
 |--------|--------|
 | `tap` / `swipe` | New, not tested on a device yet |
 | `find_image` / `find_color` / `find_text` and their `wait_for_` and `tap_` versions | New, not tested on a device yet |
+| `open_app` / `close_app` / `front_app` / `is_app_open` | New, tested in the iOS 27 simulator only |
+| `press_button` / `lock` / `unlock` / `is_locked` | New, tested in the iOS 27 simulator only. Unlocking with a passcode is untested |
+| `schedule` / `schedules` / `unschedule` | New, tested in the iOS 27 simulator only |
 | `touch` / `touch_with_list` | Working |
 | `switch_to_app` | Working |
 | `show_alert_box` | Working |
@@ -271,6 +274,53 @@ spot = device.find_color("#ff3b30", also=[("#ffffff", 20, 0), ("#000000", 0, 15)
 if spot:
     device.tap(*spot.center)
 ```
+
+---
+
+## Apps, buttons and the lock screen
+
+```python
+device.open_app("com.apple.Preferences")        # waits until it is on the screen
+device.close_app("com.apple.Preferences")       # closes it completely
+device.front_app()                              # "com.apple.springboard" is the home screen
+device.is_app_open("com.apple.Preferences")     # also true in the background
+
+device.press_button("home")                     # home, power, volume_up or volume_down
+device.press_button("volume_down", duration=1)  # hold it for a second
+
+device.lock()
+device.unlock()                                 # turns on the screen and opens the lock screen
+device.unlock("123456")                         # if the device has a passcode
+device.is_locked()
+```
+
+- If something does not work, these raise an error that says why
+- After a wrong passcode, `unlock()` refuses to try again until you unlock the device by hand, so a script can't get it disabled
+- A passcode in a script can be read by anyone who can open the script. Take it out before you share it
+- The power button stops after 3 quick presses, because 5 can call emergency services
+
+---
+
+## Schedule
+
+Scripts can start by themselves. In the app, tap ••• on a script, then Schedule. From Python:
+
+```python
+device.schedule("Daily reward", daily="08:30")
+device.schedule("Daily reward", daily="08:30", days=["mon", "fri"])
+device.schedule("Games/Farm", every=2 * 60 * 60)          # seconds, 60 or more
+device.schedule("Games/Farm", at_start=True)              # when the home screen starts
+
+for item in device.schedules():
+    print(item["script"], item["when"], item["next"])
+device.unschedule("Daily reward")
+```
+
+- Each script has one schedule. Setting it again replaces it
+- The device wakes up and opens the lock screen first. If it has a passcode, start your script with `device.unlock("your passcode")`. Recordings are skipped while the device is locked with a passcode
+- If another script is running, the scheduled one waits up to 30 minutes for it
+- A run that is missed by more than 10 minutes, because the device was off or not jailbroken, is skipped
+- Skipped runs are written to the log
 
 ---
 

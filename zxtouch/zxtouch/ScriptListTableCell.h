@@ -20,8 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void) setTitle:(NSString*)title;
 - (void) setPropertyWithPath:(NSString*)path;
-// detail is a second line under the name. nil when nothing is running here.
-- (void) setRunning:(BOOL)running detail:(nullable NSString *)detail;
+// detail is a second line under the name, green when active and gray otherwise.
+- (void) setRunning:(BOOL)running detail:(nullable NSString *)detail active:(BOOL)active;
 
 @end
 
