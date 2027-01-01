@@ -312,7 +312,7 @@
         [self.actions insertObject:[self.actions[indexPath.row] mutableCopy] atIndex:indexPath.row + 1];
         [self.tableView reloadData]; [self markChanged]; completion(YES);
     }];
-    duplicate.backgroundColor = UIColor.systemBlueColor;
+    duplicate.backgroundColor = UIColor.systemGrayColor;
     return @[duplicate];
 }
 

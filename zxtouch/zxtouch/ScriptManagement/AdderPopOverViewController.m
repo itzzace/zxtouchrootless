@@ -81,7 +81,7 @@
                                                                    NSDateFormatter *dateFormatter=[[NSDateFormatter alloc] init];
                                                                    [dateFormatter setDateFormat:@"MM/dd/yyyy hh:mm:ss"];
                                                                    NSString *currentDateTime = [dateFormatter stringFromDate:[NSDate date]];
-                                                                   NSString *initContent = [NSString stringWithFormat:@"#This script is created at %@\n#ZXTouch module documentation on Github: https://github.com/xuan32546/IOS13-SimulateTouch/\n\nfrom zxtouch.client import zxtouch\n\n\n#insert your code here.", currentDateTime];
+                                                                   NSString *initContent = [NSString stringWithFormat:@"#Created at %@\n#Documentation: https://itzzace.github.io/zxtouchrootless/#docs\n\nfrom zxtouch.client import zxtouch\n\n\n#insert your code here.", currentDateTime];
                                                                    
                                                                    [initContent writeToFile:[folderToAddPath stringByAppendingPathComponent:@"main.py"] atomically:YES encoding:NSUTF8StringEncoding error:&err];
                                                                    if (err)

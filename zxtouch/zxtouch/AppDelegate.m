@@ -19,7 +19,9 @@
 
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-    // Override point for customization after application launch.
+    // Alert buttons take the app tint by default. With a red tint, Cancel and OK
+    // would look the same as destructive actions, so keep them neutral.
+    [UIView appearanceWhenContainedInInstancesOfClasses:@[[UIAlertController class]]].tintColor = [UIColor labelColor];
 
     // SpringBoard owns the dashboard process; this migrates older settings and notifies it.
     ZXRemoteDashboardSetEnabled(ZXRemoteDashboardIsEnabled());

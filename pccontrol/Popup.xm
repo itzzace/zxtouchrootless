@@ -27,6 +27,15 @@ static UIButton* makeBtn(NSString *title, UIColor *color) {
     return b;
 }
 
+// Same accent as the app: darker red on light, brighter on dark for contrast.
+static UIColor *panelAccentColor(void) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleDark
+            ? [UIColor colorWithRed:1.0 green:0.373 blue:0.412 alpha:1.0]
+            : [UIColor colorWithRed:0.749 green:0.0 blue:0.075 alpha:1.0];
+    }];
+}
+
 static UIImage *panelSymbol(NSString *name) {
     if (@available(iOS 13.0, *)) {
         return [UIImage systemImageNamed:name];
@@ -110,7 +119,7 @@ static void styleIconButton(UIButton *button, NSString *symbolName, UIColor *col
         [_gearBtn setTitle:@"⚙️" forState:UIControlStateNormal];
         _gearBtn.frame = CGRectMake(pw-80, 6, 36, 36);
         [_gearBtn setTitle:@"" forState:UIControlStateNormal];
-        styleIconButton(_gearBtn, @"slider.horizontal.3", [UIColor systemBlueColor]);
+        styleIconButton(_gearBtn, @"slider.horizontal.3", panelAccentColor());
         [_gearBtn addAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(__kindof UIAction *a) {
             _settingsVisible = !_settingsVisible;
             [self updateSettingsButtonAppearance];
@@ -183,7 +192,7 @@ static void styleIconButton(UIButton *button, NSString *symbolName, UIColor *col
 - (void) updateSettingsButtonAppearance {
     if (!_gearBtn) return;
     _gearBtn.backgroundColor = _settingsVisible ?
-        [UIColor colorWithRed:0.2 green:0.6 blue:1.0 alpha:0.25] :
+        [panelAccentColor() colorWithAlphaComponent:0.25] :
         [UIColor secondarySystemBackgroundColor];
 }
 
@@ -236,8 +245,8 @@ void applyPanelDarkMode(BOOL dark) {
         NSString *action = item[@"action"];
         if ([action isEqualToString:@"folder"]) {
             [btn setImage:panelSymbol(@"folder.fill") forState:UIControlStateNormal];
-            btn.tintColor = [UIColor systemBlueColor];
-            [btn setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
+            btn.tintColor = panelAccentColor();
+            [btn setTitleColor:panelAccentColor() forState:UIControlStateNormal];
             NSString *fp = item[@"path"], *fn = item[@"folderName"];
             [btn addAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(__kindof UIAction *a) {
                 [self showFolder:fp name:fn];

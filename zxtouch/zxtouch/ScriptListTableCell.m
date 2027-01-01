@@ -38,7 +38,7 @@
 
     UIImageView *icon = [self activeIconView];
     icon.contentMode = UIViewContentModeScaleAspectFit;
-    icon.tintColor = [UIColor systemBlueColor];
+    icon.tintColor = [UIColor colorNamed:@"AccentColor"];
 
     UIImage *playImage = [self symbolNamed:@"play.circle.fill" fallback:@"play-icon"];
     [_playButton setBackgroundImage:nil forState:UIControlStateNormal];
@@ -107,13 +107,13 @@
         NSString *entry = [NSDictionary dictionaryWithContentsOfFile:[path stringByAppendingPathComponent:@"info.plist"]][@"Entry"];
         NSString *entryExtension = [[entry pathExtension] lowercaseString];
         UIImage *icon = nil;
-        UIColor *tint = [UIColor systemBlueColor];
+        UIColor *tint = [UIColor colorNamed:@"AccentColor"];
         if ([entryExtension isEqualToString:@"raw"]) {
             icon = [self symbolNamed:@"waveform.path.ecg" fallback:@"script-icon"];
             tint = [UIColor systemOrangeColor];
         } else if ([entryExtension isEqualToString:@"py"]) {
             icon = [self symbolNamed:@"chevron.left.forwardslash.chevron.right" fallback:@"script-icon"];
-            tint = [UIColor systemBlueColor];
+            tint = [UIColor colorNamed:@"AccentColor"];
         } else {
             icon = [self symbolNamed:@"play.square.stack" fallback:@"script-icon"];
         }
@@ -131,7 +131,7 @@
         NSString *extension = [[path pathExtension] lowercaseString];
         if ([extension isEqualToString:@"py"]) {
             [[self activeIconView] setImage:[self symbolNamed:@"chevron.left.forwardslash.chevron.right" fallback:@"normal-file-icon"]];
-            [self activeIconView].tintColor = [UIColor systemBlueColor];
+            [self activeIconView].tintColor = [UIColor colorNamed:@"AccentColor"];
         } else if ([extension isEqualToString:@"raw"]) {
             [[self activeIconView] setImage:[self symbolNamed:@"waveform.path.ecg" fallback:@"normal-file-icon"]];
             [self activeIconView].tintColor = [UIColor systemOrangeColor];
@@ -149,7 +149,7 @@
     else
     {
         [[self activeIconView] setImage:[self symbolNamed:@"folder.fill" fallback:@"folder-icon"]];
-        [self activeIconView].tintColor = [UIColor systemBlueColor];
+        [self activeIconView].tintColor = [UIColor colorNamed:@"AccentColor"];
     }
 }
 

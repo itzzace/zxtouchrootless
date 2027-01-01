@@ -567,7 +567,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 - (void)handleCreditsTap:(TableViewCellWithEntry*)cell {
     // Show a brief about alert
     [Util showAlertBoxWithOneOption:self title:@"ZXTouch Rootless"
-        message:@"iOS 16 Rootless (Dopamine) port by itzzace\nhttps://github.com/itzzace/zxtouchrootless"
+        message:@"Rootless and roothide port for iOS 15 to 18, by itzzace.\n\nBased on ZXTouch by xuan32546.\n\nhttps://github.com/itzzace/zxtouchrootless"
         buttonString:@"OK"];
 }
 
@@ -636,7 +636,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         cell.title.text = cellInfo[@"title"];
         cell.title.font = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
         cell.iconView.image = ZXSettingsSymbol([self iconNameForCellTitle:cellInfo[@"title"]]);
-        cell.iconView.tintColor = [UIColor systemBlueColor];
+        cell.iconView.tintColor = [UIColor colorNamed:@"AccentColor"];
         cell.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         [cell.switchBtn removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
@@ -664,7 +664,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         cell.subTitle.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
         cell.subTitle.textColor = [UIColor secondaryLabelColor];
         cell.iconView.image = ZXSettingsSymbol([self iconNameForCellTitle:cellInfo[@"title"]]);
-        cell.iconView.tintColor = [UIColor systemBlueColor];
+        cell.iconView.tintColor = [UIColor colorNamed:@"AccentColor"];
         cell.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         cell.clickHandler = cellInfo[@"row_click_handler"];
