@@ -2,193 +2,184 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ZXTouch Rootless — System-Wide Touch Simulation for iOS</title>
-<meta name="description" content="ZXTouch Rootless is an open-source, system-wide iOS touch simulation & automation framework. Rootless port for Dopamine and Roothide jailbreaks, iOS 15–16.6.1.">
-<meta name="theme-color" content="#050608">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZXTouch Rootless: touch automation for jailbroken iOS</title>
+<meta name="description" content="Script taps, swipes, typing and screen reading on a jailbroken iPhone or iPad. iOS 15 to 18, rootless and roothide.">
+<meta name="theme-color" content="#0b0b0c">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://itzzace.github.io/zxtouchrootless/">
+<meta property="og:title" content="ZXTouch Rootless">
+<meta property="og:description" content="Script taps, swipes, typing and screen reading on a jailbroken iPhone or iPad. iOS 15 to 18, rootless and roothide.">
+<meta property="og:image" content="https://itzzace.github.io/zxtouchrootless/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ZXTouch Rootless next to a red iPhone running a script">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
-<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
 <style>
 :root{
-  --bg:#050608; --bg2:#070910; --panel:#0a0c12; --panel2:#0d1018;
-  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
-  --txt:#eef1f5; --mut:#949cab; --dim:#5b6371;
-  --cy:#00f0ff; --cy2:#16d8ff; --cy-dim:rgba(0,240,255,.6); --vi:#9b8cf5; --pk:#ff7ad9;
-  --maxw:1240px;
+  --accent:#bf0013;--accent-hover:#d40016;--accent-t:#ff5f69;
+  --bg:#0b0b0c;--panel:#141416;--panel2:#1b1b1e;
+  --line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);
+  --txt:#f2f2f3;--mut:#a4a4ac;--dim:#85858e;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{scrollbar-color:#1c2230 var(--bg)}
-html.lenis,html.lenis body{height:auto}
-html.lenis.lenis-smooth{scroll-behavior:auto!important}
-html.lenis.lenis-stopped{overflow:hidden}
-html.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+html{scroll-behavior:smooth;scroll-padding-top:84px;scrollbar-color:#333338 var(--bg)}
 body{background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;margin:0}
-::selection{background:rgba(0,240,255,.28);color:#fff}
-img,svg,canvas{display:block;max-width:100%}
+::selection{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent-t);outline-offset:3px;border-radius:6px}
 a{text-decoration:none;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding-left:24px;padding-right:24px}
+body h1,body h2{font-weight:700;letter-spacing:-.035em;line-height:1.04;text-wrap:balance}
+body h2{font-size:clamp(1.8rem,3.6vw,2.5rem)}
+.lede{color:var(--mut);font-size:15.5px;line-height:1.65;max-width:60ch}
 
-/* ───── progress bar ───── */
-.scroll-bar{position:fixed;top:0;left:0;height:2px;width:0;z-index:60;
-  background:linear-gradient(90deg,var(--cy),var(--vi));box-shadow:0 0 12px var(--cy);transform-origin:left}
-
-/* ───── aurora / texture ───── */
-.aurora{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
-.aurora i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;mix-blend-mode:screen}
-.aurora .a1{width:55vw;height:55vw;top:-15vw;right:-10vw;background:radial-gradient(circle,rgba(0,240,255,.5),transparent 65%);animation:drift1 22s ease-in-out infinite}
-.aurora .a2{width:50vw;height:50vw;top:30vh;left:-15vw;background:radial-gradient(circle,rgba(155,140,245,.42),transparent 65%);animation:drift2 26s ease-in-out infinite}
-.aurora .a3{width:40vw;height:40vw;bottom:-10vw;right:10vw;background:radial-gradient(circle,rgba(255,122,217,.22),transparent 65%);animation:drift3 30s ease-in-out infinite}
-@keyframes drift1{50%{transform:translate(-8vw,12vh) scale(1.15)}}
-@keyframes drift2{50%{transform:translate(10vw,-8vh) scale(1.1)}}
-@keyframes drift3{50%{transform:translate(-6vw,-10vh) scale(1.2)}}
-.grain{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.4;
-  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E")}
-.grid-bg{position:absolute;inset:0;pointer-events:none;
-  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
-  background-size:54px 54px;
-  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 78%);
-  mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 78%)}
-
-/* ───── type ───── */
-.serif{font-family:"Instrument Serif",serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
-.grad-text{background:linear-gradient(100deg,var(--cy) 0%,var(--vi) 55%,var(--pk) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.eyebrow{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--cy-dim);display:inline-flex;align-items:center;gap:10px}
-.eyebrow::before{content:"";width:26px;height:1px;background:linear-gradient(90deg,var(--cy),transparent)}
-.h-display{font-weight:700;letter-spacing:-.04em;line-height:1.02}
-.reveal-line{display:block;overflow:hidden;padding-bottom:.06em}
-.reveal-line>span{display:block;transform:translateY(110%)}
-
-/* ───── chrome ───── */
-.wrap{max-width:var(--maxw);margin:0 auto;padding-left:24px;padding-right:24px}
-@media(min-width:1024px){.wrap{padding-left:40px;padding-right:40px}}
-header.nav{position:fixed;top:0;inset-inline:0;z-index:50;transition:background .4s,border-color .4s,backdrop-filter .4s;border-bottom:1px solid transparent}
-header.nav.scrolled{background:rgba(6,8,11,.7);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border-bottom-color:var(--line)}
+/* nav */
+header.nav{position:fixed;top:0;left:0;right:0;z-index:50;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+header.nav.scrolled{background:rgba(11,11,12,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:var(--line)}
 .nav-inner{height:64px;display:flex;align-items:center;justify-content:space-between}
-.btn{position:relative;display:inline-flex;align-items:center;gap:9px;border-radius:11px;font-size:14px;font-weight:600;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s,background .25s;cursor:pointer}
-.btn-primary{padding:13px 24px;color:#04161a;background:linear-gradient(180deg,#6df8ff,#00d6e8);box-shadow:0 0 0 1px rgba(0,240,255,.4),0 10px 34px -8px rgba(0,240,255,.5)}
-.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(0,240,255,.65),0 18px 50px -8px rgba(0,240,255,.6)}
-.btn-ghost{padding:13px 24px;color:var(--txt);border:1px solid var(--line2);background:rgba(255,255,255,.025)}
-.btn-ghost:hover{border-color:rgba(0,240,255,.45);background:rgba(0,240,255,.06);transform:translateY(-2px)}
-.btn-sm{padding:9px 16px;font-size:13px;border-radius:9px}
-.btn-sileo{padding:13px 24px;color:#fff;background:linear-gradient(180deg,#9b7cf7,#7c5ce0);box-shadow:0 0 0 1px rgba(155,124,247,.45),0 10px 34px -8px rgba(124,92,224,.45)}
-.btn-sileo:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(155,124,247,.65),0 18px 50px -8px rgba(124,92,224,.55)}
-.repo-url{display:inline-flex;align-items:center;gap:8px;font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--cy);background:rgba(0,240,255,.06);border:1px solid rgba(0,240,255,.22);border-radius:10px;padding:10px 14px;word-break:break-all}
-.tag{font-family:"JetBrains Mono",monospace;font-size:11px;padding:5px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--mut);background:rgba(255,255,255,.025);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:13px 24px;border-radius:999px;border:1px solid transparent;font-size:14.5px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,transform .12s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-ghost{border-color:var(--line2);color:var(--txt)}
+.btn-ghost:hover{border-color:rgba(255,255,255,.34)}
+.btn-sm{padding:9px 17px;font-size:13px}
+.burger,.drawer-x{width:44px;height:44px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--txt);align-items:center;justify-content:center;cursor:pointer}
+.burger{display:none}
+.drawer{position:fixed;inset:0;z-index:55;background:var(--bg);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s;display:flex;flex-direction:column;padding:84px 28px 28px}
+.drawer.open{visibility:visible;opacity:1;transition:opacity .2s,visibility 0s}
+.drawer>a{font-size:21px;font-weight:600;letter-spacing:-.02em;padding:16px 0;border-bottom:1px solid var(--line)}
+.drawer-x{position:absolute;top:10px;right:24px;display:flex}
 
-/* mobile drawer */
-.burger{display:none;width:42px;height:42px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.03);align-items:center;justify-content:center;cursor:pointer}
-.drawer{position:fixed;inset:0;z-index:55;background:rgba(4,5,8,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
-  opacity:0;pointer-events:none;transition:opacity .35s;display:flex;flex-direction:column;padding:84px 28px 28px}
-.drawer.open{opacity:1;pointer-events:auto}
-.drawer a{font-size:22px;font-weight:600;letter-spacing:-.02em;padding:16px 0;border-bottom:1px solid var(--line);color:var(--txt)}
-.drawer a:active{color:var(--cy)}
-.drawer-x{position:absolute;top:14px;right:24px;width:42px;height:42px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.03);display:flex;align-items:center;justify-content:center}
+/* hero */
+.hero{position:relative;padding:104px 0 80px;overflow:hidden}
+.hero::before{content:"";position:absolute;right:-6%;top:-10%;width:760px;height:900px;background:radial-gradient(closest-side,rgba(191,0,19,.2),transparent);pointer-events:none}
+.hero-grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"copy phone" "code phone";grid-template-rows:auto 1fr;column-gap:72px;row-gap:30px}
+.hero-copy{grid-area:copy;padding-top:12px}
+body .hero-copy h1{font-size:clamp(2.5rem,5.2vw,4rem);margin:0 0 20px}
+.hero-copy h1 span{display:block}
+.hero-code{grid-area:code;min-width:0;max-width:600px}
+.hero-phone{grid-area:phone;display:flex;justify-content:center;align-items:flex-start}
 
-/* ───── cards ───── */
-.card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));border:1px solid var(--line);border-radius:20px;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s}
-.card:hover{transform:translateY(-4px);border-color:var(--line2)}
-.card .spot{position:absolute;inset:0;opacity:0;transition:opacity .4s;pointer-events:none;background:radial-gradient(440px circle at var(--mx,50%) var(--my,50%),rgba(0,240,255,.1),transparent 60%)}
-.card:hover .spot{opacity:1}
-.icon-chip{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,rgba(0,240,255,.14),rgba(155,140,245,.09));border:1px solid rgba(0,240,255,.2);color:var(--cy);flex:none}
+/* phone: everything inside .scr is laid out in points on a 390x844 screen, then scaled */
+.phone{--s:.8;position:relative;width:calc(414px*var(--s));height:calc(868px*var(--s));flex:none}
+.rim{position:absolute;inset:calc(-5px*var(--s));border-radius:calc(77px*var(--s));
+  background:linear-gradient(90deg,#8e0710 0,#ff5a62 .9%,#d9121f 2%,#b50d18 50%,#d9121f 98%,#ff5a62 99.1%,#8e0710 100%);
+  box-shadow:0 40px 90px -30px #000,0 0 0 1px rgba(60,0,4,.9)}
+.key{position:absolute;width:calc(6px*var(--s));border-radius:3px;background:linear-gradient(90deg,#8e0710,#e0202c 45%,#a30b15)}
+.key.l{left:calc(-10px*var(--s))}.key.r{right:calc(-10px*var(--s))}
+.bezel{position:absolute;inset:0;border-radius:calc(72px*var(--s));background:#000}
+.view{position:absolute;inset:calc(12px*var(--s));border-radius:calc(60px*var(--s));overflow:hidden;background:#111;isolation:isolate}
+.scr{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(var(--s));transform-origin:0 0;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;color:#fff;user-select:none}
+.status{position:absolute;inset:0 0 auto;height:54px;z-index:8;display:flex;justify-content:space-between;align-items:center;padding:12px 32px 0 42px;font-size:17px;font-weight:600}
+.home{position:absolute;inset:0;background:radial-gradient(130% 70% at 20% 100%,#8f0a16 0,transparent 62%),radial-gradient(110% 60% at 100% 0,#4a0a12 0,transparent 70%),#170507;transition:transform .5s cubic-bezier(.2,.8,.2,1),filter .5s}
+.icons{position:absolute;top:82px;left:26px;right:26px;display:grid;grid-template-columns:repeat(4,62px);justify-content:space-between;row-gap:26px}
+.ic{width:62px;text-align:center;font-size:11.5px;line-height:1}
+.ic i{display:grid;place-items:center;width:62px;height:62px;border-radius:14.5px;margin-bottom:7px;background:#2a2a2e}
+.ic svg{width:32px;height:32px}
+.dock{position:absolute;left:13px;right:13px;bottom:13px;height:96px;border-radius:36px;background:rgba(255,255,255,.17);display:flex;justify-content:space-between;align-items:center;padding:0 17px}
+.dock .ic i{margin:0}
+.app{position:absolute;inset:0;background:#000;opacity:0;transform-origin:144px 113px;transform:scale(.15);border-radius:60px;overflow:hidden;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.opened .app{opacity:1;transform:none}
+.opened .home{transform:scale(1.08);filter:brightness(.5)}
+.pane{position:absolute;inset:0;transition:transform .42s cubic-bezier(.2,.8,.2,1)}
+.editor{background:#000;transform:translateX(100%);padding:112px 22px 0}
+.editing .editor{transform:none}.editing .list{transform:translateX(-30%)}
+.list-clip{position:absolute;inset:0;overflow:hidden}
+.rows{padding:64px 18px 120px}
+.rows h4{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:34px 4px 16px}
+.row{background:#1c1c1e;padding:12px 16px;border-bottom:1px solid #2c2c2e}
+.row:first-of-type{border-radius:12px 12px 0 0}.row:last-child{border-radius:0 0 12px 12px;border:0}
+.row b{display:block;font-size:17px;font-weight:600;margin-bottom:3px}.row span{font-size:15px;color:#98989f}
+.appbar{position:absolute;inset:0 0 auto;height:54px;background:#000;z-index:3}
+.toolbar{position:absolute;inset:auto 0 0;height:88px;background:rgba(18,18,20,.97);border-top:1px solid #2c2c2e;z-index:3}
+.toolbar p{margin:0;text-align:center;font-size:12px;padding-top:19px}
+.compose{position:absolute;left:338px;top:10px;width:24px;height:24px;color:#ff5f69}
+.back{position:absolute;left:18px;top:66px;font-size:17px;color:#ff5f69}
+.typed{font-size:28px;font-weight:700;letter-spacing:-.015em;min-height:36px}
+.typed::after{content:"";display:inline-block;width:2.5px;height:30px;margin-left:2px;vertical-align:-5px;background:#ff5f69;animation:blink 1.06s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.kb{position:absolute;inset:auto 0 0;height:292px;background:#1f1f21;transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);padding:10px 4px;display:flex;flex-direction:column;gap:11px;z-index:4}
+.typing .kb{transform:none}
+.kb div{display:flex;justify-content:center;gap:6px}
+.kb u{text-decoration:none;width:32.5px;height:43px;border-radius:6px;background:#5b5b5f;font-size:22px;display:grid;place-items:center}
+.kb u.w{width:188px;font-size:16px}.kb u.m{width:88px;background:#3b3b3e;font-size:16px}
+/* same look as the real indicator: half transparent red, white coordinate label */
+.dot{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,0,0,.5);z-index:10;opacity:0}
+.dot em{position:absolute;left:51px;top:23px;background:rgba(255,0,0,.5);color:#fff;font:500 12px/20px -apple-system,Inter,sans-serif;padding:0 6px;white-space:nowrap}
+.dot.flip em{left:auto;right:51px}
+.dot.on{opacity:1}
+.match{position:absolute;z-index:9;border:2px solid #fff;border-radius:3px;opacity:0;transform:scale(1.9);transition:opacity .2s,transform .35s cubic-bezier(.2,.8,.2,1)}
+.match.on{opacity:1;transform:none}
+.toast{position:absolute;z-index:11;top:58px;left:50%;transform:translate(-50%,-130px);background:#48c773;color:#fff;border-radius:10px;padding:10px 22px;font-size:15px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.toast.on{transform:translate(-50%,0)}
 
-/* bento */
-.bento{display:grid;gap:16px;grid-template-columns:repeat(6,1fr)}
-.bento>*{grid-column:span 6}
-@media(min-width:680px){.bento>*{grid-column:span 3}.b-wide{grid-column:span 6}}
-@media(min-width:1024px){
-  .bento>*{grid-column:span 2}
-  .b-wide{grid-column:span 4}.b-tall{grid-row:span 2}
-}
+/* code */
+.code-window{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.code-head{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 18px;min-height:46px;border-bottom:1px solid var(--line)}
+.code-head .d{display:none}
+.code-head .name{font-family:var(--mono);font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+pre.code{margin:0;padding:16px 18px;font-family:var(--mono);font-size:12.5px;line-height:1.75;overflow-x:auto;color:#d6d6da}
+.tk-k{color:var(--accent-t)}.tk-f{color:#fff}.tk-s{color:#f3b3b7}.tk-n{color:#f3b3b7}.tk-c{color:var(--dim)}.tk-o{color:var(--mut)}.tk-v{color:#d6d6da}
+.copy-btn{font-family:var(--mono);font-size:11px;color:var(--mut);border:1px solid var(--line2);border-radius:999px;padding:6px 13px;margin-left:auto;cursor:pointer;background:transparent;flex:none;transition:color .15s,border-color .15s}
+.copy-btn:hover{color:var(--txt);border-color:rgba(255,255,255,.34)}
+#script{padding:10px 0;line-height:1.62}
+#script .ln{display:block;padding:0 18px;min-width:max-content;transition:background .15s}
+#script .ln.on{background:rgba(191,0,19,.34);box-shadow:inset 3px 0 0 #ff3b47}
 
-/* ───── phone ───── */
-.phone-stage{perspective:1500px}
-.phone{width:300px;height:618px;border-radius:50px;position:relative;background:linear-gradient(160deg,#1b1e26,#0b0d12);border:1px solid rgba(255,255,255,.14);
-  box-shadow:0 0 0 10px #07090d,0 0 0 11px rgba(255,255,255,.08),0 70px 130px -30px rgba(0,0,0,.92),0 0 110px -16px rgba(0,240,255,.22);transform-style:preserve-3d;will-change:transform}
-.phone-screen{position:absolute;inset:10px;border-radius:42px;overflow:hidden;background:radial-gradient(140% 110% at 50% 0%,#0e1622 0%,#070a10 60%)}
-.dyn-island{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:98px;height:28px;border-radius:18px;background:#000;z-index:6;border:1px solid rgba(255,255,255,.06)}
-.touch-dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;z-index:5;background:radial-gradient(circle,rgba(0,240,255,.95) 0%,rgba(0,240,255,.25) 55%,transparent 70%);box-shadow:0 0 26px 5px rgba(0,240,255,.5);opacity:0;pointer-events:none}
-.touch-ring{position:absolute;border-radius:50%;border:1.5px solid rgba(0,240,255,.7);z-index:4;pointer-events:none;opacity:0}
-.trail-canvas{position:absolute;inset:0;z-index:3}
-.app-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.05)}
-.app-ico{width:34px;height:34px;border-radius:9px;flex:none}
-.skel{height:8px;border-radius:4px;background:rgba(255,255,255,.1)}
-.status-pill{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;z-index:6;font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.12em;color:var(--cy);background:rgba(0,20,24,.82);border:1px solid rgba(0,240,255,.3);border-radius:999px;padding:6px 14px;display:flex;align-items:center;gap:7px;backdrop-filter:blur(6px)}
-.status-pill .pulse{width:6px;height:6px;border-radius:50%;background:var(--cy);animation:pulse 1.6s infinite}
-@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,240,255,.5)}50%{opacity:.5;box-shadow:0 0 0 5px rgba(0,240,255,0)}}
-.float-chip{position:absolute;font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--mut);background:rgba(10,13,18,.86);border:1px solid var(--line2);border-radius:10px;padding:9px 14px;backdrop-filter:blur(8px);box-shadow:0 16px 40px -12px rgba(0,0,0,.8);display:flex;align-items:center;gap:8px;white-space:nowrap}
-.float-chip b{color:var(--cy);font-weight:500}
+/* features */
+.feats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.feat{padding:28px 32px 30px 0;border-bottom:1px solid var(--line)}
+.feat h3{font-size:16px;font-weight:600;margin:0 0 8px}
+.feat p{color:var(--mut);font-size:14px;line-height:1.6;margin:0 0 12px;max-width:38ch}
+.feat code{font-family:var(--mono);font-size:12px;color:var(--accent-t)}
 
-/* ───── code ───── */
-.code-window{background:rgba(7,8,12,.82);border:1px solid var(--line2);border-radius:15px;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.7),0 0 60px -30px rgba(0,240,255,.16);backdrop-filter:blur(6px)}
-.code-head{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.018)}
-.code-head .d{width:10px;height:10px;border-radius:50%}
-.code-head .name{margin-left:8px;font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.75;overflow-x:auto;color:#c7cdd8}
-.tk-k{color:#c792ea}.tk-f{color:#7dd3fc}.tk-s{color:#9ce6b0}.tk-n{color:#f8b886}.tk-c{color:#525b69;font-style:italic}.tk-o{color:#89ddff}.tk-v{color:#e8eaee}
-.copy-btn{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.08em;color:var(--mut);border:1px solid var(--line2);border-radius:7px;padding:5px 11px;margin-left:auto;cursor:pointer;background:transparent;transition:all .2s;flex:none}
-.copy-btn:hover{color:var(--cy);border-color:rgba(0,240,255,.4)}
-.copy-btn.ok{color:#9ce6b0;border-color:rgba(156,230,176,.4)}
-
-/* ───── docs ───── */
-.doc-link{display:block;padding:8px 14px;border-left:1px solid var(--line);font-size:13.5px;color:var(--mut);transition:all .2s}
+.grid>*{min-width:0}
+/* docs */
+section.block{padding:88px 0;border-top:1px solid var(--line)}
+.card{border-radius:14px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.doc-link{display:block;padding:8px 14px;border-left:2px solid var(--line);font-size:13.5px;color:var(--mut)}
 .doc-link:hover{color:var(--txt)}
-.doc-link.active{color:var(--cy);border-left-color:var(--cy);background:linear-gradient(90deg,rgba(0,240,255,.06),transparent)}
-.api-table{width:100%;border-collapse:collapse;font-size:13px}
-.api-table th{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim);text-align:left;padding:12px 16px;border-bottom:1px solid var(--line2)}
-.api-table td{padding:13px 16px;border-bottom:1px solid var(--line);color:var(--mut);vertical-align:top}
-.api-table td:first-child{font-family:"JetBrains Mono",monospace;color:#7dd3fc;white-space:nowrap;font-size:12.5px}
-.api-table tbody tr{transition:background .2s}
-.api-table tbody tr:hover{background:rgba(0,240,255,.03)}
-.api-table code{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:#f8b886;background:rgba(248,184,134,.08);padding:1px 6px;border-radius:5px}
-.pill-tab{font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.06em;padding:8px 16px;border-radius:8px;color:var(--mut);border:1px solid transparent;cursor:pointer;transition:all .25s;background:transparent;white-space:nowrap}
-.pill-tab.active{color:var(--cy);border-color:rgba(0,240,255,.35);background:rgba(0,240,255,.07)}
+.doc-link.active{color:var(--txt);border-left-color:var(--accent)}
+.api-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.api-table th{font-size:12.5px;font-weight:600;color:var(--mut);text-align:left;padding:13px 16px;border-bottom:1px solid var(--line2)}
+.api-table td{padding:13px 16px;border-bottom:1px solid var(--line);color:var(--mut);vertical-align:top;line-height:1.55}
+.api-table tr:last-child td{border-bottom:0}
+#apiBody td:first-child{font-family:var(--mono);color:var(--txt);font-size:12.5px;overflow-wrap:anywhere}
+.api-table code{font-family:var(--mono);font-size:12px;color:#f3b3b7}
+.pill-tab{font-size:13px;font-weight:500;padding:8px 16px;border-radius:999px;color:var(--mut);border:1px solid var(--line);cursor:pointer;background:transparent;white-space:nowrap}
+.pill-tab:hover{color:var(--txt)}
+.pill-tab.active{color:#fff;border-color:var(--accent);background:var(--accent)}
+.step{position:relative;padding-left:44px}
+.step::before{content:attr(data-n);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;background:var(--accent);color:#fff}
+.repo-url{display:inline-block;font-family:var(--mono);font-size:12.5px;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 15px;word-break:break-all}
+.footer-link{color:var(--mut);font-size:13.5px}
+.footer-link:hover{color:var(--txt)}
 
-/* steps */
-.step{position:relative;padding-left:54px}
-.step::before{content:attr(data-n);position:absolute;left:0;top:0;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--cy);border:1px solid rgba(0,240,255,.25);background:rgba(0,240,255,.05)}
-.step::after{content:"";position:absolute;left:18px;top:44px;bottom:-26px;width:1px;background:linear-gradient(180deg,rgba(0,240,255,.25),transparent)}
-.step:last-child::after{display:none}
-
-/* marquee */
-.marquee{display:flex;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
-.marquee-track{display:flex;flex:none;gap:52px;padding-right:52px;align-items:center;animation:scroll 38s linear infinite}
-@keyframes scroll{to{transform:translateX(-100%)}}
-.mq-item{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--dim);display:flex;align-items:center;gap:14px;white-space:nowrap}
-.mq-item svg{color:var(--cy-dim)}
-
-.footer-link{color:var(--mut);font-size:13.5px;transition:color .2s}
-.footer-link:hover{color:var(--cy)}
-.section-line{height:1px;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
-.stat-num{font-weight:700;letter-spacing:-.03em;background:linear-gradient(180deg,#fff,#9aa3b2);-webkit-background-clip:text;background-clip:text;color:transparent}
-
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
-  .reveal-line>span{transform:none!important}
+@media(max-width:1023px){
+  .hero{padding:96px 0 64px}
+  .hero-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "phone" "code";grid-template-rows:none;row-gap:28px}
+  .hero-code{max-width:none}
+  .phone{--s:.6}
+  .feats{grid-template-columns:repeat(2,1fr)}
 }
-@media(max-width:880px){
-  .burger{display:flex}
-  .nav-links{display:none!important}
-  .nav-cta-desktop{display:none!important}
-}
-@media(max-width:1023px){.phone{width:248px;height:512px}}
+@media(max-width:880px){.burger{display:flex}.nav-links,.nav-cta-desktop{display:none!important}}
+@media(max-width:600px){.phone{--s:.5}.feats{grid-template-columns:1fr}.feat{padding:22px 0}section.block{padding:64px 0}pre.code{font-size:11.5px}.hero-copy .btn{flex:1;justify-content:center;padding:13px 14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="scroll-bar" id="scrollBar"></div>
-<div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-<div class="grain"></div>
-
 <!-- ══ NAV ══ -->
 <header class="nav" id="nav">
   <div class="wrap nav-inner">
     <a href="#top" class="flex items-center gap-3">
-      <svg width="28" height="28" viewBox="0 0 26 26" fill="none"><rect x="1" y="1" width="24" height="24" rx="7" stroke="url(#lg)" stroke-width="1.5"/><circle cx="13" cy="13" r="3.2" fill="#00f0ff"/><circle cx="13" cy="13" r="7.5" stroke="#00f0ff" stroke-opacity=".35" stroke-width="1.2"/><defs><linearGradient id="lg" x1="0" y1="0" x2="26" y2="26"><stop stop-color="#00f0ff"/><stop offset="1" stop-color="#9b8cf5"/></linearGradient></defs></svg>
+      <svg width="28" height="28" viewBox="0 0 26 26" fill="none"><rect x="1" y="1" width="24" height="24" rx="7" stroke="#bf0013" stroke-width="1.5"/><circle cx="13" cy="13" r="3.4" fill="#ff3b47"/><circle cx="13" cy="13" r="7.5" stroke="#ff3b47" stroke-opacity=".45" stroke-width="1.2"/></svg>
       <span class="font-semibold tracking-tight text-[15px]">ZXTouch <span style="color:var(--dim)" class="font-normal">Rootless</span></span>
     </a>
     <nav class="nav-links flex items-center gap-8 text-[13.5px]" style="color:var(--mut)">
@@ -198,7 +189,7 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
       <a href="#compat" class="hover:text-white transition-colors">Compatibility</a>
     </nav>
     <div class="flex items-center gap-3">
-      <a href="https://discord.gg/acSXfyz" target="_blank" rel="noopener" class="nav-cta-desktop transition-colors" style="color:var(--mut)" aria-label="Discord" onmouseover="this.style.color='var(--cy)'" onmouseout="this.style.color='var(--mut)'">
+      <a href="https://discord.gg/acSXfyz" target="_blank" rel="noopener" class="nav-cta-desktop transition-colors" style="color:var(--mut)" aria-label="Discord">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.44.87-.6 1.25a18.3 18.3 0 0 0-5.5 0 12.6 12.6 0 0 0-.61-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.88 1.52.07.07 0 0 0-.04.03C.53 9.05-.32 13.58.1 18.06c0 .02.02.04.04.06a19.9 19.9 0 0 0 6 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.22-2a.08.08 0 0 0-.04-.1 13 13 0 0 1-1.87-.9.08.08 0 0 1 0-.12l.37-.3a.07.07 0 0 1 .08 0 14.2 14.2 0 0 0 12.06 0 .07.07 0 0 1 .08 0l.37.3a.08.08 0 0 1 0 .13 12.3 12.3 0 0 1-1.87.89.08.08 0 0 0-.04.1c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.8 19.8 0 0 0 6.02-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42s.96-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42s.96-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
       </a>
       <a href="https://github.com/itzzace/zxtouchrootless" target="_blank" rel="noopener" class="nav-cta-desktop btn btn-ghost btn-sm">
@@ -224,148 +215,85 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
   </div>
 </div>
 
-<!-- ══ HERO ══ -->
-<section id="top" class="relative flex items-center overflow-hidden" style="min-height:100svh;padding-top:64px">
-  <canvas id="touchField" class="absolute inset-0" style="z-index:0;opacity:.9;pointer-events:none"></canvas>
-  <div class="grid-bg"></div>
-  <div class="wrap relative w-full grid lg:grid-cols-[1.08fr_.92fr] gap-12 lg:gap-10 items-center py-16 lg:py-24" style="z-index:2">
-    <div>
-      <div class="flex flex-wrap items-center gap-2.5 mb-7" data-hero-fade>
-        <span class="tag" style="border-color:rgba(0,240,255,.3);color:var(--cy)"><span class="inline-block w-1.5 h-1.5 rounded-full mr-2 align-middle" style="background:var(--cy)"></span>open source · rootless</span>
-        <span class="tag" style="border-color:rgba(155,124,247,.35);color:#b9a3ff">Sileo repo available</span>
-        <span class="tag">Dopamine · Roothide · iOS 15–16.6.1</span>
+
+<section id="top" class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1><span>Touch anything.</span><span>Automate everything.</span></h1>
+      <p class="lede" style="font-size:17px;margin-bottom:28px">Script taps, swipes, typing and screen reading on a jailbroken iPhone or iPad. Works in any app, from Python or anything that can open a socket.</p>
+      <div class="flex flex-wrap gap-3">
+        <a href="sileo://source/https://itzzace.github.io/zxtouchrootless/" class="btn btn-primary">Add to Sileo</a>
+        <a href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener" class="btn btn-ghost">Download .deb</a>
       </div>
-      <h1 class="h-display mb-7" style="font-size:clamp(2.4rem,6.5vw,4.7rem)">
-        <span class="reveal-line"><span>Touch anything.</span></span>
-        <span class="reveal-line"><span class="grad-text serif">Automate</span> <span>everything.</span></span>
-      </h1>
-      <p class="leading-relaxed mb-9" style="color:var(--mut);font-size:clamp(15px,2.1vw,17px);max-width:540px">
-        <b class="text-white font-semibold">ZXTouch Rootless</b> is an open-source framework that simulates touch events at the <span class="text-white">system level</span> — no per-app injection. Script it from any language over a socket, replay recorded gestures, match images, and read the screen with OCR. Now fully ported to rootless &amp; roothide jailbreaks.
-      </p>
-      <div class="flex flex-wrap items-center gap-3.5 mb-10" data-hero-fade>
-        <a href="sileo://source/https://itzzace.github.io/zxtouchrootless/" class="btn btn-sileo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          Add to Sileo
-        </a>
-        <a href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener" class="btn btn-ghost">
-          Download .deb
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v9m0 0L4.5 7.5M8 11l3.5-3.5M2.5 13.5h11"/></svg>
-        </a>
-        <a href="#docs" class="btn btn-ghost">Read the Docs</a>
-      </div>
-      <div class="flex flex-wrap items-center gap-x-7 gap-y-2.5 text-[12.5px]" style="color:var(--dim)" data-hero-fade>
-        <span class="flex items-center gap-2"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--cy)" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg> 19-finger multitouch</span>
-        <span class="flex items-center gap-2"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--cy)" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg> &lt;1ms latency</span>
-        <span class="flex items-center gap-2"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--cy)" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg> any language</span>
+      <p style="color:var(--dim);font-size:13.5px;margin-top:18px">iOS 15 to 18. Rootless and roothide. Open source.</p>
+    </div>
+    <div class="hero-code">
+      <div class="code-window">
+        <div class="code-head"><span class="name">new_note.py</span><button class="copy-btn" id="playBtn" aria-pressed="false">Pause</button></div>
+<pre class="code" id="script"><span class="ln"><span class="tk-v">device</span> = <span class="tk-f">zxtouch</span>(<span class="tk-s">"127.0.0.1"</span>)</span><span class="ln">device.<span class="tk-f">switch_to_app</span>(<span class="tk-s">"com.apple.mobilenotes"</span>)</span><span class="ln">time.<span class="tk-f">sleep</span>(<span class="tk-n">1</span>)</span><span class="ln">&nbsp;</span><span class="ln">device.<span class="tk-f">touch</span>(TOUCH_DOWN, <span class="tk-n">1</span>, <span class="tk-n">585</span>, <span class="tk-n">1800</span>)</span><span class="ln"><span class="tk-k">for</span> y <span class="tk-k">in</span> <span class="tk-f">range</span>(<span class="tk-n">1800</span>, <span class="tk-n">900</span>, <span class="tk-n">-30</span>):</span><span class="ln">    device.<span class="tk-f">touch</span>(TOUCH_MOVE, <span class="tk-n">1</span>, <span class="tk-n">585</span>, y)</span><span class="ln">device.<span class="tk-f">touch</span>(TOUCH_UP, <span class="tk-n">1</span>, <span class="tk-n">585</span>, <span class="tk-n">900</span>)</span><span class="ln">&nbsp;</span><span class="ln">ok, m = device.<span class="tk-f">image_match</span>(<span class="tk-s">"/var/mobile/new.png"</span>)</span><span class="ln">x = <span class="tk-f">float</span>(m[<span class="tk-s">"x"</span>]) + <span class="tk-f">float</span>(m[<span class="tk-s">"width"</span>]) / <span class="tk-n">2</span></span><span class="ln">y = <span class="tk-f">float</span>(m[<span class="tk-s">"y"</span>]) + <span class="tk-f">float</span>(m[<span class="tk-s">"height"</span>]) / <span class="tk-n">2</span></span><span class="ln">device.<span class="tk-f">touch</span>(TOUCH_DOWN, <span class="tk-n">1</span>, x, y)</span><span class="ln">device.<span class="tk-f">touch</span>(TOUCH_UP, <span class="tk-n">1</span>, x, y)</span><span class="ln">&nbsp;</span><span class="ln">device.<span class="tk-f">insert_text</span>(<span class="tk-s">"Typed by ZXTouch"</span>)</span><span class="ln">device.<span class="tk-f">show_toast</span>(TOAST_SUCCESS, <span class="tk-s">"Done"</span>, <span class="tk-n">1.5</span>)</span></pre>
       </div>
     </div>
-
-    <!-- phone -->
-    <div class="phone-stage relative flex justify-center items-center mt-4 lg:mt-0" data-hero-fade>
-      <div class="phone" id="phone">
-        <div class="phone-screen">
-          <div class="dyn-island"></div>
-          <canvas class="trail-canvas" id="trail"></canvas>
-          <div class="absolute inset-x-5 top-[68px] space-y-3" style="z-index:2">
-            <div class="flex items-center justify-between px-1 pb-1"><div class="skel w-20" style="height:12px;background:rgba(255,255,255,.16)"></div><div class="skel w-8" style="height:12px"></div></div>
-            <div class="app-row"><div class="app-ico" style="background:linear-gradient(135deg,#22d3ee,#2563eb)"></div><div class="flex-1 space-y-2"><div class="skel w-3/4"></div><div class="skel w-1/2 opacity-50"></div></div></div>
-            <div class="app-row"><div class="app-ico" style="background:linear-gradient(135deg,#a78bfa,#7c3aed)"></div><div class="flex-1 space-y-2"><div class="skel w-2/3"></div><div class="skel w-2/5 opacity-50"></div></div></div>
-            <div class="app-row"><div class="app-ico" style="background:linear-gradient(135deg,#34d399,#0d9488)"></div><div class="flex-1 space-y-2"><div class="skel w-4/5"></div><div class="skel w-1/3 opacity-50"></div></div></div>
-            <div class="app-row"><div class="app-ico" style="background:linear-gradient(135deg,#fb923c,#e11d48)"></div><div class="flex-1 space-y-2"><div class="skel w-3/5"></div><div class="skel w-2/4 opacity-50"></div></div></div>
-            <div class="app-row opacity-70"><div class="app-ico" style="background:linear-gradient(135deg,#38bdf8,#4f46e5)"></div><div class="flex-1 space-y-2"><div class="skel w-2/3"></div><div class="skel w-1/4 opacity-50"></div></div></div>
+    <div class="hero-phone">
+      <div class="phone" role="img" aria-label="Animated iPhone running the script next to it: it opens Notes, scrolls, finds the new note button, taps it and types.">
+        <i class="key l" style="top:18.5%;height:4.2%"></i><i class="key l" style="top:26%;height:7.2%"></i><i class="key l" style="top:35.3%;height:7.2%"></i><i class="key r" style="top:28.7%;height:11.3%"></i>
+        <div class="rim"></div><div class="bezel"></div>
+        <div class="view" aria-hidden="true"><div class="scr" id="scr">
+          <div class="status"><span>9:41</span><svg width="76" height="14" viewBox="0 0 76 14" fill="#fff"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="5" y="6.5" width="3.4" height="7.5" rx="1"/><rect x="10" y="3.5" width="3.4" height="10.5" rx="1"/><rect x="15" y="0" width="3.4" height="14" rx="1"/><path d="M32.5 2.2c2.9 0 5.5 1.1 7.5 3l-1.6 1.7a8.5 8.5 0 0 0-11.8 0L25 5.200c2-1.900 4.600-3 7.500-3zm0 4.300c1.700 0 3.300.7 4.500 1.800l-1.700 1.700a4 4 0 0 0-5.600 0L28 8.300a6.500 6.500 0 0 1 4.500-1.800zm0 4.200c.7 0 1.300.3 1.700.7L32.500 13.200l-1.700-1.800c.4-.4 1-.7 1.700-.7z"/><rect x="48.500" y=".8" width="23" height="12.400" rx="4" fill="none" stroke="#fff" stroke-opacity=".45"/><rect x="50.500" y="2.800" width="19" height="8.400" rx="2.300"/><path d="M73 5v4c1-.4 1.600-1.100 1.600-2S74 5.400 73 5z" opacity=".5"/></svg></div>
+          <div class="home">
+            <div class="icons">
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><rect x="4" y="6" width="24" height="21" rx="4"/><path d="M4 13h24M11 3v5M21 3v5"/></svg></i>Calendar</div>
+              <div class="ic"><i style="background:#f4f4f5"><svg viewBox="0 0 32 32"><path d="M3 4h26v6H3z" fill="#bf0013"/><path d="M6 16h20M6 21h20M6 26h13" stroke="#8b8b92" stroke-width="2"/></svg></i>Notes</div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><rect x="3" y="8" width="26" height="18" rx="4"/><circle cx="16" cy="17" r="5"/><path d="M11 8l2-3h6l2 3"/></svg></i>Camera</div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><circle cx="16" cy="16" r="12"/><path d="M16 9v7l5 3"/></svg></i>Clock</div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><path d="M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3zM12 5v19M20 8v19"/></svg></i>Maps</div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><path d="M4 11a3 3 0 0 1 3-3h5l3 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg></i>Files</div>
+              <div class="ic"><i style="background:#0b0b0c"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="5" fill="#ff3b47"/><circle cx="16" cy="16" r="11" stroke="#ff3b47" stroke-opacity=".5" stroke-width="2"/></svg></i>ZXTouch</div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><path d="M5 10h22M5 22h22"/><circle cx="12" cy="10" r="3.500" fill="#2a2a2e"/><circle cx="21" cy="22" r="3.500" fill="#2a2a2e"/></svg></i>Settings</div>
+            </div>
+            <div class="dock">
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="#fff"><path d="M9 4l4 7-3 3c1.500 3.500 4.500 6.500 8 8l3-3 7 4-2 5C14 29 3 18 4 6z"/></svg></i></div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><circle cx="16" cy="16" r="12"/><path d="M21 11l-3 7-7 3 3-7z" fill="#fff"/></svg></i></div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="#fff"><path d="M16 5c7 0 12 4.300 12 10s-5 10-12 10c-1.500 0-3-.2-4.300-.6L6 27l1.500-5C5.300 20.200 4 17.800 4 15 4 9.300 9 5 16 5z"/></svg></i></div>
+              <div class="ic"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.200"><path d="M12 24V8l14-3v16"/><circle cx="9" cy="24" r="3.500" fill="#fff"/><circle cx="23" cy="21" r="3.500" fill="#fff"/></svg></i></div>
+            </div>
           </div>
-          <div class="touch-dot" id="touchDot"></div>
-          <div class="status-pill"><span class="pulse"></span> SCRIPT RUNNING · :6000</div>
-        </div>
-      </div>
-      <div class="float-chip" style="top:9%;left:-6%" data-float><b>●</b> TOUCH_MOVE <b>(400, 512)</b></div>
-      <div class="float-chip" style="bottom:17%;right:-8%" data-float>latency <b>&lt;1 ms</b> · <b>5/19</b></div>
-      <div class="float-chip" style="top:44%;right:-12%" data-float>image_match() <b>✓ 0.98</b></div>
-    </div>
-  </div>
-</section>
-
-<!-- ══ MARQUEE ══ -->
-<section class="relative py-9 border-y" style="border-color:var(--line);background:rgba(7,9,14,.5)">
-  <div class="marquee" id="mq"></div>
-</section>
-
-<!-- ══ STATS ══ -->
-<section class="wrap py-16 lg:py-20">
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-2xl overflow-hidden border" style="background:var(--line);border-color:var(--line)">
-    <div class="p-7 lg:p-9" style="background:var(--bg)" data-reveal><div class="stat-num mb-2" style="font-size:clamp(2.2rem,5vw,3rem)"><span data-count="19">0</span></div><p class="text-sm" style="color:var(--mut)">simultaneous fingers — true system multitouch</p></div>
-    <div class="p-7 lg:p-9" style="background:var(--bg)" data-reveal><div class="stat-num mb-2" style="font-size:clamp(2.2rem,5vw,3rem)">&lt;<span data-count="1">0</span>ms</div><p class="text-sm" style="color:var(--mut)">event latency — fast enough for live remote</p></div>
-    <div class="p-7 lg:p-9" style="background:var(--bg)" data-reveal><div class="stat-num mb-2" style="font-size:clamp(2.2rem,5vw,3rem)"><span data-count="6000">0</span></div><p class="text-sm" style="color:var(--mut)">socket port — drive it from any language</p></div>
-    <div class="p-7 lg:p-9" style="background:var(--bg)" data-reveal><div class="stat-num mb-2" style="font-size:clamp(2.2rem,5vw,3rem)"><span data-count="0">0</span></div><p class="text-sm" style="color:var(--mut)">apps injected — zero per-app hooks</p></div>
-  </div>
-</section>
-
-<!-- ══ FEATURES (bento) ══ -->
-<section id="features" class="wrap py-20 lg:py-28 relative">
-  <div class="max-w-2xl mb-14" data-reveal>
-    <span class="eyebrow mb-5">Capabilities</span>
-    <h2 class="h-display mb-5" style="font-size:clamp(2rem,5vw,3.3rem)">Everything you need to <span class="grad-text serif">automate</span> iOS.</h2>
-    <p style="color:var(--mut);font-size:15.5px" class="leading-relaxed">One tweak, one socket, a full automation toolkit. Every capability works across the entire OS — home screen, any app, any game.</p>
-  </div>
-  <div class="bento">
-    <!-- wide tall hero feature -->
-    <div class="card b-wide b-tall p-7 lg:p-9 flex flex-col" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-6"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="8" r="2.4"/><circle cx="15" cy="6" r="2.4"/><circle cx="11" cy="15" r="2.4"/><circle cx="18" cy="15" r="2.4"/><path d="M7 10.4v3M15 8.4v4M9.3 14l-.6-.4M13 14.6h2.6" opacity=".6"/></svg></div>
-      <h3 class="font-semibold text-lg mb-2.5">True system-wide multitouch</h3>
-      <p style="color:var(--mut);font-size:14px" class="leading-relaxed mb-6">Drive up to <b class="text-white">19 simultaneous fingers</b> with independent down / move / up phases. Pinch, rotate, drag and complex game gestures are first-class — batch them in a single frame with <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12.5px">touch_with_list()</code>.</p>
-      <div class="mt-auto code-window">
-        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">multitouch.py</span></div>
-        <pre class="code"><span class="tk-v">device</span>.<span class="tk-f">touch</span>(<span class="tk-v">TOUCH_DOWN</span>, <span class="tk-n">5</span>, <span class="tk-n">400</span>, <span class="tk-n">400</span>)
-<span class="tk-v">device</span>.<span class="tk-f">touch</span>(<span class="tk-v">TOUCH_MOVE</span>, <span class="tk-n">5</span>, <span class="tk-n">400</span>, <span class="tk-n">600</span>)
-<span class="tk-v">device</span>.<span class="tk-f">touch</span>(<span class="tk-v">TOUCH_UP</span>,   <span class="tk-n">5</span>, <span class="tk-n">400</span>, <span class="tk-n">600</span>)</pre>
+          <div class="app">
+            <div class="pane list"><div class="list-clip"><div class="rows" id="rows">
+              <h4>Notes</h4>
+              <div class="row"><b>Groceries</b><span>Eggs, rice, coffee</span></div><div class="row"><b>Script ideas</b><span>Claim the daily reward</span></div><div class="row"><b>Wi-Fi at the cabin</b><span>Ask about the router</span></div><div class="row"><b>Packing list</b><span>Charger, adapter, headphones</span></div><div class="row"><b>Books to read</b><span>Three left from last year</span></div><div class="row"><b>Bike repair</b><span>New chain, check brakes</span></div><div class="row"><b>Gift ideas</b><span>Something for the kitchen</span></div><div class="row"><b>Meeting notes</b><span>Move the launch to Friday</span></div><div class="row"><b>Recipes</b><span>Garlic noodles</span></div><div class="row"><b>Apartment</b><span>Measure the hallway</span></div><div class="row"><b>Workout</b><span>Push, pull, legs</span></div><div class="row"><b>Plants</b><span>Water every Sunday</span></div><div class="row"><b>Movie night</b><span>Everyone picks one</span></div><div class="row"><b>Old phone</b><span>Back up photos first</span></div><div class="row"><b>Taxes</b><span>Find the folder</span></div><div class="row"><b>Garden</b><span>Tomatoes in April</span></div>
+            </div></div><div class="appbar"></div><div class="toolbar"><p>16 Notes</p><svg class="compose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M10 14l1-3.500L19 2.500l2.500 2.500-8 8z"/></svg></div></div>
+            <div class="pane editor"><span class="back">&#8249; Notes</span><div class="typed" id="typed"></div>
+              <div class="kb"><div><u>q</u><u>w</u><u>e</u><u>r</u><u>t</u><u>y</u><u>u</u><u>i</u><u>o</u><u>p</u></div><div><u>a</u><u>s</u><u>d</u><u>f</u><u>g</u><u>h</u><u>j</u><u>k</u><u>l</u></div><div><u>z</u><u>x</u><u>c</u><u>v</u><u>b</u><u>n</u><u>m</u></div><div><u class="m">123</u><u class="w">space</u><u class="m">return</u></div></div>
+            </div>
+          </div>
+          <div class="match" id="match"></div><div class="dot" id="dot"><em></em></div><div class="toast" id="toast">Done</div>
+        </div></div>
       </div>
     </div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 6 3.5 12 8 18M16 6l4.5 6L16 18M13 4l-2.5 16"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Any language</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">A clean socket protocol on port 6000, plus a batteries-included Python module. If it can open a TCP socket, it can automate the device.</p></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 3.5V1M12 23v-2.5M3.5 12H1M23 12h-2.5"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Record &amp; playback</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Capture real touch sessions and replay them perfectly — from the floating panel, the API, or iOS Shortcuts.</p></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M13 8h3a2 2 0 0 1 2 2v3" stroke-dasharray="2.5 2.5"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Image matching</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Template-match on the live screen, Accelerate-framework fast. Find a button, tap it — no fragile coordinates.</p></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8M8 9h5M8 15h6"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">On-device OCR</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Read text straight off the screen — multi-language, accurate or fast modes. No cloud, nothing leaves the device.</p></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l2.1 4.9L19 9.2l-4 3.4 1.4 5.4L12 15l-4.4 3 1.4-5.4-4-3.4 4.9-1.3z" stroke-linejoin="round"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Shortcuts integration</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Trigger recorded scripts from iOS Shortcuts &amp; automations — on a schedule, an NFC tag, or a tap.</p></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 17l5-5-5-5M11 19h9"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Root shell</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Run commands as root from your scripts with <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">run_shell_command()</code> and glue device state into automation.</p></div>
-    <div class="card b-wide p-7 flex flex-col sm:flex-row gap-5 sm:items-center" data-reveal><div class="spot"></div>
-      <div class="icon-chip"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="17.5" r="1.2" fill="currentColor" stroke="none"/><path d="M9 7h6M9 10.5h4"/></svg></div>
-      <div><h3 class="font-semibold text-[15.5px] mb-2">Floating control panel — no computer needed</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Double-click <b class="text-white">volume-down</b> anywhere in iOS to summon an on-screen panel: run saved scripts, start/stop recording, and manage settings on the go.</p></div></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5c-4.5 4.5-4.5 12.5 0 17M12 3.5c4.5 4.5 4.5 12.5 0 17M3.5 12h17"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Low-latency remote</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Control the device live over the network — fast enough for real-time mirrored input from a computer.</p></div>
-    <div class="card p-7" data-reveal><div class="spot"></div>
-      <div class="icon-chip mb-5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-7-5-7-11a7 7 0 0 1 14 0c0 6-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></div>
-      <h3 class="font-semibold text-[15.5px] mb-2">Color picker &amp; system UI</h3>
-      <p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Read RGB at any pixel, fire native alert boxes &amp; toasts, type into fields and move the cursor — all from a script.</p></div>
   </div>
 </section>
+
+<section id="features" class="block"><div class="wrap">
+  <h2 style="margin-bottom:36px">What you can script</h2>
+  <div class="feats">
+    <div class="feat"><h3>Multitouch</h3><p>Taps, swipes, pinches and drags in any app or game, with finger slots 1 to 19.</p><code>touch_with_list()</code></div>
+    <div class="feat"><h3>Image matching</h3><p>Find a button by how it looks, then tap it. No hard-coded positions.</p><code>image_match()</code></div>
+    <div class="feat"><h3>OCR</h3><p>Read text off the screen and get its position. Everything stays on the device.</p><code>ocr()</code></div>
+    <div class="feat"><h3>Record and replay</h3><p>Record real touches from the floating panel, edit the timeline, play it back.</p><code>play_script()</code></div>
+    <div class="feat"><h3>Typing</h3><p>Type into the focused field, move the cursor, use the clipboard.</p><code>insert_text()</code></div>
+    <div class="feat"><h3>Colors</h3><p>Read the color of any pixel, or search an area for one.</p><code>pick_color()</code></div>
+    <div class="feat"><h3>Panel</h3><p>Double-click volume down anywhere to run scripts without a computer.</p></div>
+    <div class="feat"><h3>Shortcuts</h3><p>Start a script from the Shortcuts app, an automation or a button pattern.</p></div>
+    <div class="feat"><h3>Any language</h3><p>It is a plain TCP socket on port 6000. A Python client comes with the tweak.</p></div>
+  </div>
+</div></section>
 
 <!-- ══ DOCS ══ -->
-<section id="docs" class="py-20 lg:py-28 border-t" style="border-color:var(--line)">
+<section id="docs" class="block">
   <div class="wrap">
-    <div class="max-w-2xl mb-12" data-reveal>
-      <span class="eyebrow mb-5">Documentation</span>
-      <h2 class="h-display mb-5" style="font-size:clamp(2rem,5vw,3.3rem)">From zero to <span class="grad-text serif">automated</span> in minutes.</h2>
-      <p style="color:var(--mut);font-size:15.5px">A complete reference for the Python client, the touch model, computer vision, and the on-device tools.</p>
+    <div class="max-w-2xl mb-12">
+      <h2 class="mb-4">Docs</h2>
+      <p style="color:var(--mut);font-size:15.5px">How to use the Python client, with every function listed below.</p>
     </div>
     <div class="grid lg:grid-cols-[210px_1fr] gap-10 lg:gap-14">
       <aside class="hidden lg:block">
@@ -382,11 +310,11 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
       </aside>
       <div class="space-y-14 min-w-0">
 
-        <div id="doc-quickstart" data-reveal>
+        <div id="doc-quickstart">
           <h3 class="font-semibold text-xl mb-3 tracking-tight">Quick start</h3>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Install the tweak (see <a href="#install" style="color:var(--cy)" class="hover:underline">Installation</a>), make sure <span class="text-white" style="font-family:'JetBrains Mono';font-size:13px">python3</span> from the Procursus repo is present, then connect to the daemon on port 6000. The <code style="color:#f8b886;font-family:'JetBrains Mono';font-size:12px">zxtouch</code> Python module ships with the tweak.</p>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Install the tweak (see <a href="#install" style="color:var(--accent-t)" class="hover:underline">Installation</a>), make sure <span class="text-white" style="font-family:var(--mono);font-size:13px">python3</span> from the Procursus repo is present, then connect to the daemon on port 6000. The <code style="color:#f3b3b7;font-family:var(--mono);font-size:12px">zxtouch</code> Python module ships with the tweak.</p>
           <div class="code-window">
-            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">quickstart.py</span><button class="copy-btn" data-copy>COPY</button></div>
+            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">quickstart.py</span><button class="copy-btn" data-copy>Copy</button></div>
             <pre class="code"><span class="tk-k">from</span> <span class="tk-v">zxtouch.client</span> <span class="tk-k">import</span> <span class="tk-v">zxtouch</span>
 <span class="tk-k">from</span> <span class="tk-v">zxtouch.touchtypes</span> <span class="tk-k">import</span> <span class="tk-o">*</span>
 <span class="tk-k">import</span> <span class="tk-v">time</span>
@@ -403,21 +331,21 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
           </div>
         </div>
 
-        <div id="doc-connect" data-reveal>
+        <div id="doc-connect">
           <h3 class="font-semibold text-xl mb-3 tracking-tight">Connecting</h3>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-4">The tweak runs a daemon listening on <span class="text-white" style="font-family:'JetBrains Mono';font-size:13px">port 6000</span>. Construct a client with the target IP — <code style="color:#9ce6b0;font-family:'JetBrains Mono';font-size:12px">"127.0.0.1"</code> when your script runs on the device itself, or the iPhone's LAN IP to drive it remotely from a computer.</p>
-          <ul class="space-y-2.5 text-[14px]" style="color:var(--mut)">
-            <li class="flex gap-3"><span style="color:var(--cy)">›</span> Every call returns a standard tuple <code style="color:#f8b886;font-family:'JetBrains Mono';font-size:12px">(success: bool, data_or_error)</code> — check the first element before trusting the second.</li>
-            <li class="flex gap-3"><span style="color:var(--cy)">›</span> Coordinates are in screen points; use <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">get_screen_size()</code> / <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">get_screen_scale()</code> to write resolution-independent scripts.</li>
-            <li class="flex gap-3"><span style="color:var(--cy)">›</span> Call <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">device.disconnect()</code> when done to close the socket cleanly.</li>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-4">The tweak runs a daemon listening on <span class="text-white" style="font-family:var(--mono);font-size:13px">port 6000</span>. Construct a client with the target IP. Use <code style="color:#f3b3b7;font-family:var(--mono);font-size:12px">"127.0.0.1"</code> when your script runs on the device itself, or the device's Wi-Fi address to control it from a computer. There is no password on this port, so anyone on the same network can reach it. Only use it on networks you trust.</p>
+          <ul class="space-y-2 text-[14.5px] list-disc pl-5" style="color:var(--mut)">
+            <li style="line-height:1.6">Every call returns a standard tuple <code style="color:#f3b3b7;font-family:var(--mono);font-size:12px">(success: bool, data_or_error)</code> so check the first value before using the second.</li>
+            <li style="line-height:1.6">Coordinates are screenshot pixels, counted from the top left in the current orientation. Use <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">get_screen_size()</code> to write scripts that work on any screen size.</li>
+            <li style="line-height:1.6">Call <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">device.disconnect()</code> when done to close the socket cleanly.</li>
           </ul>
         </div>
 
-        <div id="doc-touch" data-reveal>
+        <div id="doc-touch">
           <h3 class="font-semibold text-xl mb-3 tracking-tight">Touch model</h3>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Each touch carries a <b class="text-white">type</b> (<code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">TOUCH_DOWN / TOUCH_MOVE / TOUCH_UP</code>), a <b class="text-white">finger index</b> from <code style="color:#f8b886;font-family:'JetBrains Mono';font-size:12px">1–19</code>, and <code style="color:#f8b886;font-family:'JetBrains Mono';font-size:12px">x, y</code> coordinates. A gesture is a down, any number of moves, then an up on the same finger. For multi-finger gestures, dispatch several events in one frame with <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">touch_with_list()</code>.</p>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Each touch carries a <b class="text-white">type</b> (<code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">TOUCH_DOWN / TOUCH_MOVE / TOUCH_UP</code>), a <b class="text-white">finger index</b> from <code style="color:#f3b3b7;font-family:var(--mono);font-size:12px">1–19</code>, and <code style="color:#f3b3b7;font-family:var(--mono);font-size:12px">x, y</code> coordinates. A gesture is a down, any number of moves, then an up on the same finger. For multi-finger gestures, dispatch several events in one frame with <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">touch_with_list()</code>.</p>
           <div class="code-window">
-            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">pinch.py — two fingers, pinch-to-zoom</span><button class="copy-btn" data-copy>COPY</button></div>
+            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">pinch.py</span><button class="copy-btn" data-copy>Copy</button></div>
             <pre class="code"><span class="tk-v">device</span>.<span class="tk-f">touch_with_list</span>([
     {<span class="tk-s">"type"</span>: <span class="tk-v">TOUCH_DOWN</span>, <span class="tk-s">"finger_index"</span>: <span class="tk-n">1</span>, <span class="tk-s">"x"</span>: <span class="tk-n">350</span>, <span class="tk-s">"y"</span>: <span class="tk-n">600</span>},
     {<span class="tk-s">"type"</span>: <span class="tk-v">TOUCH_DOWN</span>, <span class="tk-s">"finger_index"</span>: <span class="tk-n">2</span>, <span class="tk-s">"x"</span>: <span class="tk-n">450</span>, <span class="tk-s">"y"</span>: <span class="tk-n">700</span>},
@@ -431,11 +359,11 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
           </div>
         </div>
 
-        <div id="doc-vision" data-reveal>
+        <div id="doc-vision">
           <h3 class="font-semibold text-xl mb-3 tracking-tight">Vision &amp; OCR</h3>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Stop hardcoding coordinates. <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">image_match()</code> locates a template on the live screen and returns its bounding box; <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">ocr()</code> reads on-screen text so scripts react to real state. <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">pick_color()</code> samples a pixel's RGB.</p>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Stop hardcoding coordinates. <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">image_match()</code> locates a template on the live screen and returns its bounding box; <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">ocr()</code> reads on-screen text so scripts react to real state. <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">pick_color()</code> samples a pixel's RGB.</p>
           <div class="code-window">
-            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">find_and_tap.py</span><button class="copy-btn" data-copy>COPY</button></div>
+            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">find_and_tap.py</span><button class="copy-btn" data-copy>Copy</button></div>
             <pre class="code"><span class="tk-v">ok</span>, <span class="tk-v">m</span> <span class="tk-o">=</span> <span class="tk-v">device</span>.<span class="tk-f">image_match</span>(<span class="tk-s">"/var/mobile/button.png"</span>,
                         <span class="tk-v">acceptable_value</span><span class="tk-o">=</span><span class="tk-n">0.8</span>, <span class="tk-v">max_try_times</span><span class="tk-o">=</span><span class="tk-n">4</span>)
 <span class="tk-k">if</span> <span class="tk-v">ok</span> <span class="tk-k">and</span> <span class="tk-f">float</span>(<span class="tk-v">m</span>[<span class="tk-s">"width"</span>]) <span class="tk-o">&gt;</span> <span class="tk-n">0</span>:        <span class="tk-c"># width==0 means no match</span>
@@ -446,15 +374,15 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
 
 <span class="tk-c"># read a score region (x, y, w, h), accurate mode</span>
 <span class="tk-v">ok</span>, <span class="tk-v">lines</span> <span class="tk-o">=</span> <span class="tk-v">device</span>.<span class="tk-f">ocr</span>((<span class="tk-n">40</span>, <span class="tk-n">120</span>, <span class="tk-n">300</span>, <span class="tk-n">60</span>), <span class="tk-v">recognition_level</span><span class="tk-o">=</span><span class="tk-n">0</span>)
-<span class="tk-k">print</span>(<span class="tk-v">lines</span>)   <span class="tk-c"># → ["Score: 1240"]</span></pre>
+<span class="tk-k">print</span>(<span class="tk-v">lines</span>)   <span class="tk-c"># → [{"text": "Score: 1240", "x": ..., "y": ..., "width": ..., "height": ...}]</span></pre>
           </div>
         </div>
 
-        <div id="doc-text" data-reveal>
+        <div id="doc-text">
           <h3 class="font-semibold text-xl mb-3 tracking-tight">Text &amp; system UI</h3>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Type into the focused field, nudge the cursor, switch apps, and surface native feedback — alert boxes and four styles of toast.</p>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-5">Type into the focused field, nudge the cursor, switch apps, and show alerts and toasts.</p>
           <div class="code-window">
-            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">type_and_notify.py</span><button class="copy-btn" data-copy>COPY</button></div>
+            <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">type_and_notify.py</span><button class="copy-btn" data-copy>Copy</button></div>
             <pre class="code"><span class="tk-k">from</span> <span class="tk-v">zxtouch.toasttypes</span> <span class="tk-k">import</span> <span class="tk-o">*</span>
 
 <span class="tk-v">device</span>.<span class="tk-f">switch_to_app</span>(<span class="tk-s">"com.apple.MobileSMS"</span>)
@@ -466,16 +394,16 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
           </div>
         </div>
 
-        <div id="doc-panel" data-reveal>
+        <div id="doc-panel">
           <h3 class="font-semibold text-xl mb-3 tracking-tight">Recording &amp; the floating panel</h3>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-4">Double-click <b class="text-white">volume-down</b> anywhere in iOS to open the ZXTouch panel — run saved scripts, start/stop recording, and adjust settings without a computer. Recordings save as replayable ZXTouch scripts.</p>
-          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed">Programmatically, <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">start_touch_recording()</code> begins capture (double-click volume-down or call <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">stop_touch_recording()</code> to end), and <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">play_script(path)</code> replays one. Use <code style="color:#7dd3fc;font-family:'JetBrains Mono';font-size:12px">force_stop_script_play()</code> to abort.</p>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed mb-4">Double-click <b class="text-white">volume-down</b> anywhere in iOS to open the ZXTouch panel. Run saved scripts, start/stop recording, and adjust settings without a computer. Recordings save as replayable ZXTouch scripts.</p>
+          <p style="color:var(--mut);font-size:14.5px" class="leading-relaxed">Programmatically, <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">start_touch_recording()</code> begins capture (double-click volume-down or call <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">stop_touch_recording()</code> to end), and <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">play_script(path)</code> replays one. Use <code style="color:#f2f2f3;font-family:var(--mono);font-size:12px">force_stop_script_play()</code> to abort.</p>
         </div>
 
-        <div id="doc-api" data-reveal>
+        <div id="doc-api">
           <div class="flex flex-wrap items-center gap-3 mb-5">
             <h3 class="font-semibold text-xl tracking-tight">Full API reference</h3>
-            <span style="font-family:'JetBrains Mono';font-size:11px;color:var(--dim)">zxtouch.client</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--dim)">zxtouch.client</span>
           </div>
           <div class="flex flex-wrap gap-2 mb-5" id="apiFilter">
             <button class="pill-tab active" data-f="all">All</button>
@@ -486,18 +414,18 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
             <button class="pill-tab" data-f="info">Info</button>
           </div>
           <div class="card" style="border-radius:18px;overflow:hidden">
-            <div style="overflow-x:auto">
+            <div style="overflow-x:auto" tabindex="0" role="region" aria-label="API table">
             <table class="api-table" style="min-width:720px">
               <thead><tr><th style="width:46%">Method &amp; parameters</th><th>Description &amp; returns</th></tr></thead>
               <tbody id="apiBody">
-                <tr data-cat="touch"><td>touch(type, finger_index, x, y)</td><td><code>type</code> = TOUCH_DOWN/MOVE/UP · <code>finger_index</code> 1–19 · <code>x,y</code> screen points. Fires one touch event. <span style="color:var(--dim)">Returns None.</span></td></tr>
-                <tr data-cat="touch"><td>touch_with_list(touch_list)</td><td>List of dicts <code>{"type","finger_index","x","y"}</code> dispatched in a single frame — the basis for multi-finger gestures. <span style="color:var(--dim)">Returns None.</span></td></tr>
-                <tr data-cat="vision"><td>image_match(template_path, acceptable_value=0.8, max_try_times=4, scaleRatio=0.8)</td><td>Template-match an image on the live screen. Returns <code>(bool, dict)</code> with <code>x, y, width, height</code>; <code>width/height == 0</code> means no match.</td></tr>
-                <tr data-cat="vision"><td>ocr(region, custom_words=[], minimum_height="", recognition_level=0, languages=[], auto_correct=0, debug_image_path="")</td><td><code>region</code> = (x, y, w, h) · <code>recognition_level</code> 0 = accurate, 1 = fast. Returns <code>(bool, [str, …])</code> of recognized lines.</td></tr>
+                <tr data-cat="touch"><td>touch(type, finger_index, x, y)</td><td><code>type</code> = TOUCH_DOWN/MOVE/UP · <code>finger_index</code> 1–19 · <code>x, y</code> in screenshot pixels. Fires one touch event. <span style="color:var(--dim)">Returns None.</span></td></tr>
+                <tr data-cat="touch"><td>touch_with_list(touch_list)</td><td>List of dicts <code>{"type","finger_index","x","y"}</code> sent together, for multi-finger gestures. 1 to 9 events per call. <span style="color:var(--dim)">Returns None.</span></td></tr>
+                <tr data-cat="vision"><td>image_match(template_path, acceptable_value=0.8, max_try_times=2, scaleRation=0.8)</td><td>Template-match an image on the live screen. Returns <code>(bool, dict)</code> with <code>x, y, width, height</code>; <code>width/height == 0</code> means no match.</td></tr>
+                <tr data-cat="vision"><td>ocr(region, custom_words=[], minimum_height="", recognition_level=0, languages=[], auto_correct=0, debug_image_path="")</td><td><code>region</code> = (x, y, w, h) · <code>recognition_level</code> 0 = accurate, 1 = fast. Returns <code>(bool, list)</code>. Each item has <code>text, x, y, width, height</code>.</td></tr>
                 <tr data-cat="vision"><td>get_supported_ocr_languages(recognition_level)</td><td>List OCR language codes available for a recognition level. Returns <code>(bool, [str, …])</code>.</td></tr>
                 <tr data-cat="vision"><td>pick_color(x, y)</td><td>Sample the pixel at <code>x, y</code>. Returns <code>(bool, dict)</code> with <code>red, green, blue</code>.</td></tr>
                 <tr data-cat="text"><td>insert_text(text)</td><td>Type into the focused field. Use <code>"\b"</code> per character to delete. Returns <code>(bool, err)</code>.</td></tr>
-                <tr data-cat="text"><td>move_cursor(offset)</td><td>Move the text cursor — negative = left, positive = right. Returns <code>(bool, err)</code>.</td></tr>
+                <tr data-cat="text"><td>move_cursor(offset)</td><td>Move the text cursor. Negative moves left, positive moves right. Returns <code>(bool, err)</code>.</td></tr>
                 <tr data-cat="text"><td>show_keyboard() / hide_keyboard()</td><td>Force the software keyboard to show or hide. Returns <code>(bool, err)</code>.</td></tr>
                 <tr data-cat="text"><td>show_alert_box(title, content, duration)</td><td>Display a native alert box for <code>duration</code> seconds. Returns <code>(bool, err)</code>.</td></tr>
                 <tr data-cat="text"><td>show_toast(toast_type, content, duration, position=0, fontSize=0)</td><td><code>toast_type</code> = TOAST_SUCCESS/ERROR/WARNING/MESSAGE. Returns <code>(bool, err)</code>.</td></tr>
@@ -505,10 +433,10 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
                 <tr data-cat="script"><td>play_script(script_absolute_path)</td><td>Run a recorded or written ZXTouch script. Returns <code>(bool, err)</code>.</td></tr>
                 <tr data-cat="script"><td>force_stop_script_play()</td><td>Abort the currently playing script. Returns <code>(bool, err)</code>.</td></tr>
                 <tr data-cat="script"><td>start_touch_recording() / stop_touch_recording()</td><td>Begin / end capturing real touches into a replayable script. Returns <code>(bool, err)</code>.</td></tr>
-                <tr data-cat="script"><td>run_shell_command(command)</td><td>Execute a shell command as root and capture output. Returns <code>(bool, err)</code>.</td></tr>
-                <tr data-cat="script"><td>accurate_usleep(microseconds)</td><td>High-precision sleep — steadier frame pacing than time.sleep. Returns <code>(bool, err)</code>.</td></tr>
-                <tr data-cat="info"><td>get_screen_size()</td><td>Returns <code>(bool, dict)</code> with <code>width, height</code> in points.</td></tr>
-                <tr data-cat="info"><td>get_screen_scale()</td><td>Returns <code>(bool, scale)</code> — the display's pixel scale factor.</td></tr>
+                <tr data-cat="script"><td>run_shell_command(command)</td><td>Run a shell command as the <code>mobile</code> user. It reports that the command was run, but not its output.</td></tr>
+                <tr data-cat="script"><td>accurate_usleep(microseconds)</td><td>Precise sleep, steadier frame pacing than time.sleep. Returns <code>(bool, err)</code>.</td></tr>
+                <tr data-cat="info"><td>get_screen_size()</td><td>Returns <code>(bool, dict)</code> with <code>width, height</code> in pixels, for the current orientation.</td></tr>
+                <tr data-cat="info"><td>get_screen_scale()</td><td>Returns <code>(bool, scale)</code> the display's pixel scale factor.</td></tr>
                 <tr data-cat="info"><td>get_screen_orientation()</td><td>Returns <code>(bool, orientation)</code> as an integer code.</td></tr>
                 <tr data-cat="info"><td>get_device_info()</td><td>Returns <code>(bool, dict)</code>: <code>name, system_name, system_version, model, identifier_for_vendor</code>.</td></tr>
                 <tr data-cat="info"><td>get_battery_info()</td><td>Returns <code>(bool, dict)</code>: <code>battery_state, battery_level, battery_state_string</code>.</td></tr>
@@ -519,23 +447,23 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
           </div>
         </div>
 
-        <div id="doc-constants" data-reveal>
+        <div id="doc-constants">
           <h3 class="font-semibold text-xl mb-5 tracking-tight">Constants</h3>
           <div class="grid sm:grid-cols-2 gap-5">
             <div class="card p-6"><div class="spot"></div>
-              <p style="font-family:'JetBrains Mono';font-size:11px;letter-spacing:.12em;color:var(--dim)" class="mb-3">from zxtouch.touchtypes import *</p>
+              <p style="font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--dim)" class="mb-3">from zxtouch.touchtypes import *</p>
               <ul class="space-y-2 text-[13px]" style="color:var(--mut)">
-                <li><code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOUCH_DOWN</code> — finger lands</li>
-                <li><code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOUCH_MOVE</code> — finger drags</li>
-                <li><code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOUCH_UP</code> — finger lifts</li>
+                <li><code style="color:#f2f2f3;font-family:var(--mono)">TOUCH_DOWN</code> finger lands</li>
+                <li><code style="color:#f2f2f3;font-family:var(--mono)">TOUCH_MOVE</code> finger drags</li>
+                <li><code style="color:#f2f2f3;font-family:var(--mono)">TOUCH_UP</code> finger lifts</li>
               </ul>
             </div>
             <div class="card p-6"><div class="spot"></div>
-              <p style="font-family:'JetBrains Mono';font-size:11px;letter-spacing:.12em;color:var(--dim)" class="mb-3">from zxtouch.toasttypes import *</p>
+              <p style="font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--dim)" class="mb-3">from zxtouch.toasttypes import *</p>
               <ul class="space-y-2 text-[13px]" style="color:var(--mut)">
-                <li><code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOAST_SUCCESS</code> · <code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOAST_ERROR</code></li>
-                <li><code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOAST_WARNING</code> · <code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOAST_MESSAGE</code></li>
-                <li><code style="color:#7dd3fc;font-family:'JetBrains Mono'">TOAST_BUTTOM</code> — default position (0)</li>
+                <li><code style="color:#f2f2f3;font-family:var(--mono)">TOAST_SUCCESS</code> · <code style="color:#f2f2f3;font-family:var(--mono)">TOAST_ERROR</code></li>
+                <li><code style="color:#f2f2f3;font-family:var(--mono)">TOAST_WARNING</code> · <code style="color:#f2f2f3;font-family:var(--mono)">TOAST_MESSAGE</code></li>
+                <li><code style="color:#f2f2f3;font-family:var(--mono)">TOAST_TOP</code> (default) · <code style="font-family:var(--mono)">TOAST_BUTTOM</code></li>
               </ul>
             </div>
           </div>
@@ -547,15 +475,14 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
 </section>
 
 <!-- ══ EXAMPLES ══ -->
-<section id="examples" class="py-20 lg:py-28 border-t" style="border-color:var(--line)">
+<section id="examples" class="block">
   <div class="wrap">
-    <div class="max-w-2xl mb-12" data-reveal>
-      <span class="eyebrow mb-5">Examples</span>
-      <h2 class="h-display" style="font-size:clamp(2rem,5vw,3.3rem)">Copy, paste, <span class="grad-text serif">automate.</span></h2>
+    <div class="max-w-2xl mb-12">
+      <h2>Examples</h2>
     </div>
     <div class="grid lg:grid-cols-2 gap-6">
-      <div data-reveal><div class="code-window h-full">
-        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">auto_tapper.py — tap a spot every second</span><button class="copy-btn" data-copy>COPY</button></div>
+      <div><div class="code-window h-full">
+        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">auto_tapper.py: tap a spot every second</span><button class="copy-btn" data-copy>Copy</button></div>
         <pre class="code"><span class="tk-k">from</span> <span class="tk-v">zxtouch.client</span> <span class="tk-k">import</span> <span class="tk-v">zxtouch</span>
 <span class="tk-k">from</span> <span class="tk-v">zxtouch.touchtypes</span> <span class="tk-k">import</span> <span class="tk-o">*</span>
 <span class="tk-k">import</span> <span class="tk-v">time</span>
@@ -569,8 +496,8 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
 <span class="tk-k">finally</span>:
     <span class="tk-v">device</span>.<span class="tk-f">disconnect</span>()</pre>
       </div></div>
-      <div data-reveal><div class="code-window h-full">
-        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">watcher.py — wait for a button, then tap it</span><button class="copy-btn" data-copy>COPY</button></div>
+      <div><div class="code-window h-full">
+        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">watcher.py: wait for a button, then tap it</span><button class="copy-btn" data-copy>Copy</button></div>
         <pre class="code"><span class="tk-k">from</span> <span class="tk-v">zxtouch.client</span> <span class="tk-k">import</span> <span class="tk-v">zxtouch</span>
 <span class="tk-k">from</span> <span class="tk-v">zxtouch.touchtypes</span> <span class="tk-k">import</span> <span class="tk-o">*</span>
 <span class="tk-k">import</span> <span class="tk-v">time</span>
@@ -586,8 +513,8 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
         <span class="tk-k">break</span>
     <span class="tk-v">time</span>.<span class="tk-f">sleep</span>(<span class="tk-n">0.5</span>)</pre>
       </div></div>
-      <div data-reveal><div class="code-window h-full">
-        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">app_pilot.py — launch an app &amp; type</span><button class="copy-btn" data-copy>COPY</button></div>
+      <div><div class="code-window h-full">
+        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">app_pilot.py: open an app and type</span><button class="copy-btn" data-copy>Copy</button></div>
         <pre class="code"><span class="tk-k">from</span> <span class="tk-v">zxtouch.client</span> <span class="tk-k">import</span> <span class="tk-v">zxtouch</span>
 <span class="tk-k">from</span> <span class="tk-v">zxtouch.toasttypes</span> <span class="tk-k">import</span> <span class="tk-o">*</span>
 <span class="tk-k">import</span> <span class="tk-v">time</span>
@@ -599,15 +526,15 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
 <span class="tk-v">device</span>.<span class="tk-f">show_toast</span>(<span class="tk-v">TOAST_SUCCESS</span>, <span class="tk-s">"Typed!"</span>, <span class="tk-n">1.5</span>)
 <span class="tk-v">device</span>.<span class="tk-f">disconnect</span>()</pre>
       </div></div>
-      <div data-reveal><div class="code-window h-full">
-        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">battery_guard.py — pause when low</span><button class="copy-btn" data-copy>COPY</button></div>
+      <div><div class="code-window h-full">
+        <div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">battery_guard.py: pause when low</span><button class="copy-btn" data-copy>Copy</button></div>
         <pre class="code"><span class="tk-k">from</span> <span class="tk-v">zxtouch.client</span> <span class="tk-k">import</span> <span class="tk-v">zxtouch</span>
 
 <span class="tk-v">device</span> <span class="tk-o">=</span> <span class="tk-f">zxtouch</span>(<span class="tk-s">"127.0.0.1"</span>)
 <span class="tk-v">ok</span>, <span class="tk-v">bat</span> <span class="tk-o">=</span> <span class="tk-v">device</span>.<span class="tk-f">get_battery_info</span>()
 <span class="tk-k">if</span> <span class="tk-v">ok</span> <span class="tk-k">and</span> <span class="tk-f">float</span>(<span class="tk-v">bat</span>[<span class="tk-s">"battery_level"</span>]) <span class="tk-o">&lt;</span> <span class="tk-n">0.2</span>:
     <span class="tk-v">device</span>.<span class="tk-f">show_alert_box</span>(<span class="tk-s">"ZXTouch"</span>,
-        <span class="tk-s">"Battery under 20% — pausing."</span>, <span class="tk-n">3</span>)
+        <span class="tk-s">"Battery under 20%, pausing."</span>, <span class="tk-n">3</span>)
 <span class="tk-k">else</span>:
     <span class="tk-v">device</span>.<span class="tk-f">play_script</span>(<span class="tk-s">"/var/mobile/farm.zxs"</span>)</pre>
       </div></div>
@@ -616,300 +543,129 @@ pre.code{margin:0;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-
 </section>
 
 <!-- ══ INSTALL ══ -->
-<section id="install" class="py-20 lg:py-28 border-t" style="border-color:var(--line)">
+<section id="install" class="block">
   <div class="wrap grid lg:grid-cols-[.85fr_1.15fr] gap-12 lg:gap-14">
-    <div data-reveal>
-      <span class="eyebrow mb-5">Installation</span>
-      <h2 class="h-display mb-5" style="font-size:clamp(2rem,4.6vw,3rem)">Two minutes to <span class="grad-text serif">first touch.</span></h2>
-      <p style="color:var(--mut);font-size:15px" class="leading-relaxed mb-6">Install from the <span class="text-white">Sileo repo</span> (recommended) or grab a <span class="text-white" style="font-family:'JetBrains Mono';font-size:13px">.deb</span> from GitHub Releases. The repo ships both rootless and roothide builds.</p>
+    <div>
+      <h2 class="mb-4">Install</h2>
+      <p style="color:var(--mut);font-size:15px" class="leading-relaxed mb-6">Install from the <span class="text-white">Sileo repo</span> (recommended) or grab a <span class="text-white" style="font-family:var(--mono);font-size:13px">.deb</span> from GitHub Releases. The repo ships both rootless and roothide builds.</p>
       <div class="repo-url mb-6">https://itzzace.github.io/zxtouchrootless/</div>
       <div class="flex flex-wrap gap-3 mb-8">
-        <a href="sileo://source/https://itzzace.github.io/zxtouchrootless/" class="btn btn-sileo btn-sm">Add to Sileo</a>
+        <a href="sileo://source/https://itzzace.github.io/zxtouchrootless/" class="btn btn-primary btn-sm">Add to Sileo</a>
         <a href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Download .deb</a>
       </div>
       <div class="flex flex-wrap gap-2 mb-8">
-        <button class="pill-tab active" data-tab="dopamine">DOPAMINE (rootless)</button>
-        <button class="pill-tab" data-tab="roothide">ROOTHIDE / SEROTONIN</button>
+        <button class="pill-tab active" data-tab="dopamine">Rootless</button>
+        <button class="pill-tab" data-tab="roothide">Roothide</button>
       </div>
     </div>
-    <div data-reveal>
+    <div>
       <div data-tabpane="dopamine" class="space-y-7">
-        <div class="step" data-n="01"><h4 class="font-semibold text-[15px] mb-1.5">Add the repo in Sileo</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Tap <span class="text-white">Add to Sileo</span> above, or in Sileo go to Sources → + and add <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">https://itzzace.github.io/zxtouchrootless/</span>. Alternatively, download <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">_rootless.deb</span> from <a style="color:var(--cy)" class="hover:underline" href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener">Releases</a>.</p></div>
-        <div class="step" data-n="02"><h4 class="font-semibold text-[15px] mb-1.5">Install &amp; respring</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed mb-3">In Sileo, install <span class="text-white">ZXTouch</span> (rootless build), or over SSH / NewTerm:</p>
-          <div class="code-window"><div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">terminal</span><button class="copy-btn" data-copy>COPY</button></div><pre class="code"><span class="tk-c">$</span> <span class="tk-f">dpkg</span> <span class="tk-o">-i</span> zxtouch_*_rootless.deb
+        <div class="step" data-n="1"><h4 class="font-semibold text-[15px] mb-1.5">Add the repo in Sileo</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Tap <span class="text-white">Add to Sileo</span> above, or in Sileo go to Sources → + and add <span class="text-white" style="font-family:var(--mono);font-size:12px">https://itzzace.github.io/zxtouchrootless/</span>. Alternatively, download <span class="text-white" style="font-family:var(--mono);font-size:12px">_rootless.deb</span> from <a style="color:var(--accent-t)" class="hover:underline" href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener">Releases</a>.</p></div>
+        <div class="step" data-n="2"><h4 class="font-semibold text-[15px] mb-1.5">Install &amp; respring</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed mb-3">In Sileo, install <span class="text-white">ZXTouch</span> (rootless build), or over SSH / NewTerm:</p>
+          <div class="code-window"><div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">terminal</span><button class="copy-btn" data-copy>Copy</button></div><pre class="code"><span class="tk-c">$</span> <span class="tk-f">dpkg</span> <span class="tk-o">-i</span> zxtouch_*_rootless.deb
 <span class="tk-c">$</span> <span class="tk-f">killall</span> <span class="tk-o">-9</span> SpringBoard</pre></div></div>
-        <div class="step" data-n="03"><h4 class="font-semibold text-[15px] mb-1.5">Install Python 3</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Add the <span class="text-white">Procursus</span> repo and install <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">python3</span> — required to run scripts on-device.</p></div>
-        <div class="step" data-n="04"><h4 class="font-semibold text-[15px] mb-1.5">Verify</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Double-click volume-down — the floating panel appears. The daemon is now listening on <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">127.0.0.1:6000</span>.</p></div>
+        <div class="step" data-n="3"><h4 class="font-semibold text-[15px] mb-1.5">Install Python 3</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Add the <span class="text-white">Procursus</span> repo and install <span class="text-white" style="font-family:var(--mono);font-size:12px">python3</span>. It is needed to run scripts on the device.</p></div>
+        <div class="step" data-n="4"><h4 class="font-semibold text-[15px] mb-1.5">Verify</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Double-click volume down and the floating panel appears. The daemon is now listening on port <span class="text-white" style="font-family:var(--mono);font-size:12px">6000</span>.</p></div>
       </div>
       <div data-tabpane="roothide" class="space-y-7 hidden">
-        <div class="step" data-n="01"><h4 class="font-semibold text-[15px] mb-1.5">Add the repo in Sileo</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Tap <span class="text-white">Add to Sileo</span> above, or add <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">https://itzzace.github.io/zxtouchrootless/</span> manually. Alternatively, download <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">_roothide.deb</span> from <a style="color:var(--cy)" class="hover:underline" href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener">Releases</a>.</p></div>
-        <div class="step" data-n="02"><h4 class="font-semibold text-[15px] mb-1.5">Install &amp; respring</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed mb-3">In Sileo, install <span class="text-white">ZXTouch (Roothide)</span>, or via terminal:</p>
-          <div class="code-window"><div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">terminal</span><button class="copy-btn" data-copy>COPY</button></div><pre class="code"><span class="tk-c">$</span> <span class="tk-f">dpkg</span> <span class="tk-o">-i</span> zxtouch_*_roothide.deb
+        <div class="step" data-n="1"><h4 class="font-semibold text-[15px] mb-1.5">Add the repo in Sileo</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Tap <span class="text-white">Add to Sileo</span> above, or add <span class="text-white" style="font-family:var(--mono);font-size:12px">https://itzzace.github.io/zxtouchrootless/</span> manually. Alternatively, download <span class="text-white" style="font-family:var(--mono);font-size:12px">_roothide.deb</span> from <a style="color:var(--accent-t)" class="hover:underline" href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener">Releases</a>.</p></div>
+        <div class="step" data-n="2"><h4 class="font-semibold text-[15px] mb-1.5">Install &amp; respring</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed mb-3">In Sileo, install <span class="text-white">ZXTouch (Roothide)</span>, or via terminal:</p>
+          <div class="code-window"><div class="code-head"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span class="name">terminal</span><button class="copy-btn" data-copy>Copy</button></div><pre class="code"><span class="tk-c">$</span> <span class="tk-f">dpkg</span> <span class="tk-o">-i</span> zxtouch_*_roothide.deb
 <span class="tk-c">$</span> <span class="tk-f">killall</span> <span class="tk-o">-9</span> SpringBoard</pre></div></div>
-        <div class="step" data-n="03"><h4 class="font-semibold text-[15px] mb-1.5">Install Python 3</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Install <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">python3</span> from the Procursus repo to run scripts on-device.</p></div>
-        <div class="step" data-n="04"><h4 class="font-semibold text-[15px] mb-1.5">Verify</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Double-click volume-down for the panel. Daemon listens on <span class="text-white" style="font-family:'JetBrains Mono';font-size:12px">127.0.0.1:6000</span>.</p></div>
+        <div class="step" data-n="3"><h4 class="font-semibold text-[15px] mb-1.5">Install Python 3</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Install <span class="text-white" style="font-family:var(--mono);font-size:12px">python3</span> from the Procursus repo to run scripts on-device.</p></div>
+        <div class="step" data-n="4"><h4 class="font-semibold text-[15px] mb-1.5">Verify</h4><p style="color:var(--mut);font-size:13.5px" class="leading-relaxed">Double-click volume-down for the panel. It listens on port <span class="text-white" style="font-family:var(--mono);font-size:12px">6000</span>.</p></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ══ COMPAT ══ -->
-<section id="compat" class="py-20 lg:py-28 border-t" style="border-color:var(--line)">
-  <div class="wrap" style="max-width:900px">
-    <div class="text-center mb-12" data-reveal>
-      <span class="eyebrow mb-5" style="justify-content:center">Compatibility</span>
-      <h2 class="h-display" style="font-size:clamp(2rem,4.6vw,3rem)">Tested where <span class="grad-text serif">it matters.</span></h2>
-    </div>
-    <div class="card" style="border-radius:18px;overflow:hidden" data-reveal>
-      <div style="overflow-x:auto">
-      <table class="api-table" style="min-width:560px">
-        <thead><tr><th>Jailbreak</th><th>iOS versions</th><th>Package</th><th>Status</th></tr></thead>
-        <tbody>
-          <tr><td style="color:#fff;font-family:Inter;font-weight:500">Dopamine (rootless)</td><td>16.4.1 · 16.6.1</td><td style="font-family:'JetBrains Mono';font-size:12px">*_rootless.deb</td><td><span style="color:#34d399;font-family:'JetBrains Mono';font-size:12px">✓ TESTED</span></td></tr>
-          <tr><td style="color:#fff;font-family:Inter;font-weight:500">Roothide / Serotonin</td><td>15.8 · 16.6.1</td><td style="font-family:'JetBrains Mono';font-size:12px">*_roothide.deb</td><td><span style="color:#34d399;font-family:'JetBrains Mono';font-size:12px">✓ TESTED</span></td></tr>
-          <tr><td style="color:#fff;font-family:Inter;font-weight:500">Legacy (original ZXTouch)</td><td>11.0 – 14.x</td><td style="font-family:'JetBrains Mono';font-size:12px">upstream repo</td><td><span style="color:var(--dim);font-family:'JetBrains Mono';font-size:12px">UPSTREAM</span></td></tr>
-        </tbody>
-      </table>
-      </div>
-    </div>
-    <p class="text-center mt-6" style="color:var(--dim);font-size:12.5px" data-reveal>Other rootless setups on iOS 15–16.6.1 will likely work — reports welcome on GitHub or Discord.</p>
-  </div>
-</section>
+<section id="compat" class="block"><div class="wrap" style="max-width:900px">
+  <h2 style="margin-bottom:28px">Compatibility</h2>
+  <div class="card" style="border-radius:14px"><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Compatibility table"><table class="api-table" style="min-width:520px">
+    <thead><tr><th>Jailbreak</th><th>iOS</th><th>Tested on</th><th>Package</th></tr></thead><tbody>
+    <tr><td style="color:var(--txt)">Dopamine</td><td>15.0 to 16.6.1</td><td>16.4.1, 16.6.1</td><td>rootless</td></tr>
+    <tr><td style="color:var(--txt)">Dopamine 3</td><td>17.0 to 17.7</td><td>17.6</td><td>rootless</td></tr>
+    <tr><td style="color:var(--txt)">Dopamine 3</td><td>18.x</td><td>18.5</td><td>rootless</td></tr>
+    <tr><td style="color:var(--txt)">NathanLR</td><td>16.5.1 to 16.6.1</td><td>16.6.1</td><td>rootless</td></tr>
+    <tr><td style="color:var(--txt)">Roothide, Serotonin</td><td>15.0 to 16.6.1</td><td>15.8, 16.6.1</td><td>roothide</td></tr>
+  </tbody></table></div></div>
+  <p class="lede" style="font-size:14px;margin-top:18px">Running something else? Tell us how it went on <a href="https://github.com/itzzace/zxtouchrootless/issues" style="color:var(--accent-t)">GitHub</a> or <a href="https://discord.gg/acSXfyz" style="color:var(--accent-t)">Discord</a>. On iOS 14 and older, use the <a href="https://github.com/xuan32546/IOS13-SimulateTouch" style="color:var(--accent-t)">original ZXTouch</a>.</p>
+</div></section>
 
-<!-- ══ COMMUNITY ══ -->
-<section id="community" class="py-24 lg:py-32 border-t relative overflow-hidden" style="border-color:var(--line)">
-  <div class="grid-bg" style="transform:rotate(180deg)"></div>
-  <div class="wrap relative text-center" style="max-width:760px">
-    <span class="eyebrow mb-6" style="justify-content:center" data-reveal>Community</span>
-    <h2 class="h-display mb-6" style="font-size:clamp(2.2rem,6vw,3.8rem)" data-reveal>Build something <span class="grad-text serif">unstoppable.</span></h2>
-    <p style="color:var(--mut);font-size:15.5px" class="leading-relaxed mb-10 mx-auto" data-reveal>Join the community shaping iOS automation — share scripts, report device compatibility, and help bring ZXTouch to new jailbreaks.</p>
-    <div class="flex flex-wrap justify-center gap-4" data-reveal>
-      <a href="https://discord.gg/acSXfyz" target="_blank" rel="noopener" class="btn btn-primary">Join the Discord</a>
-      <a href="https://github.com/itzzace/zxtouchrootless" target="_blank" rel="noopener" class="btn btn-ghost">Star on GitHub</a>
-    </div>
-  </div>
-</section>
-
-<!-- ══ FOOTER ══ -->
-<footer class="border-t py-14" style="border-color:var(--line)">
-  <div class="wrap">
-    <div class="flex flex-col md:flex-row justify-between gap-10">
-      <div class="max-w-xs">
-        <div class="flex items-center gap-3 mb-4"><svg width="22" height="22" viewBox="0 0 26 26" fill="none"><rect x="1" y="1" width="24" height="24" rx="7" stroke="#00f0ff" stroke-opacity=".6" stroke-width="1.5"/><circle cx="13" cy="13" r="3.2" fill="#00f0ff"/></svg><span class="font-semibold text-[14px]">ZXTouch Rootless</span></div>
-        <p style="color:var(--dim);font-size:12.5px" class="leading-relaxed">Open-source system-wide touch simulation for jailbroken iOS. A rootless / roothide port by <a href="https://github.com/itzzace" class="footer-link" target="_blank" rel="noopener">itzzace</a>, built on the original ZXTouch by <a href="https://github.com/xuan32546" class="footer-link" target="_blank" rel="noopener">xuan32546</a>.</p>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-14 gap-y-3">
-        <div class="space-y-3 flex flex-col"><span style="font-family:'JetBrains Mono';font-size:10px;letter-spacing:.2em;color:var(--dim)" class="mb-1">PROJECT</span>
-          <a class="footer-link" href="https://github.com/itzzace/zxtouchrootless" target="_blank" rel="noopener">Repository</a>
-          <a class="footer-link" href="sileo://source/https://itzzace.github.io/zxtouchrootless/">Sileo Repo</a>
-          <a class="footer-link" href="https://github.com/itzzace/zxtouchrootless/releases" target="_blank" rel="noopener">Releases</a>
-          <a class="footer-link" href="https://github.com/itzzace/zxtouchrootless/actions" target="_blank" rel="noopener">CI Builds</a>
-          <a class="footer-link" href="https://github.com/itzzace/zxtouchrootless/issues" target="_blank" rel="noopener">Issues</a></div>
-        <div class="space-y-3 flex flex-col"><span style="font-family:'JetBrains Mono';font-size:10px;letter-spacing:.2em;color:var(--dim)" class="mb-1">LEARN</span>
-          <a class="footer-link" href="#docs">Documentation</a>
-          <a class="footer-link" href="#examples">Examples</a>
-          <a class="footer-link" href="#install">Installation</a>
-          <a class="footer-link" href="#compat">Compatibility</a></div>
-        <div class="space-y-3 flex flex-col"><span style="font-family:'JetBrains Mono';font-size:10px;letter-spacing:.2em;color:var(--dim)" class="mb-1">COMMUNITY</span>
-          <a class="footer-link" href="https://discord.gg/acSXfyz" target="_blank" rel="noopener">Discord</a>
-          <a class="footer-link" href="https://github.com/xuan32546/IOS13-SimulateTouch" target="_blank" rel="noopener">Original project</a></div>
-      </div>
-    </div>
-    <div class="section-line my-9"></div>
-    <div class="flex flex-col sm:flex-row justify-between gap-3" style="color:var(--dim);font-size:12px;font-family:'JetBrains Mono'">
-      <span>© 2026 ZXTouch Rootless · open source</span>
-      <span>For automation &amp; accessibility on devices you own.</span>
-    </div>
-  </div>
-</footer>
+<footer style="border-top:1px solid var(--line);padding:40px 0"><div class="wrap flex flex-col md:flex-row justify-between gap-6">
+  <p style="color:var(--dim);font-size:13.5px;margin:0">By <a class="footer-link" href="https://github.com/itzzace">itzzace</a>, built on ZXTouch by <a class="footer-link" href="https://github.com/xuan32546">xuan32546</a>.</p>
+  <div class="flex flex-wrap gap-x-6 gap-y-3"><a class="footer-link" href="https://github.com/itzzace/zxtouchrootless">GitHub</a><a class="footer-link" href="https://github.com/itzzace/zxtouchrootless/releases">Releases</a><a class="footer-link" href="https://github.com/itzzace/zxtouchrootless/issues">Issues</a><a class="footer-link" href="https://discord.gg/acSXfyz">Discord</a></div>
+</div></footer>
 
 <script>
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const isMobile = matchMedia('(max-width: 880px)').matches;
-gsap.registerPlugin(ScrollTrigger);
+const $ = id => document.getElementById(id);
+const nav = $('nav'); const onScroll = () => nav.classList.toggle('scrolled', scrollY > 24);
+addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
-/* Lenis */
-const navEl = document.getElementById('nav'), bar = document.getElementById('scrollBar');
-function updateScrollUI(y) {
-  navEl.classList.toggle('scrolled', y > 24);
-  const h = document.documentElement.scrollHeight - innerHeight;
-  bar.style.width = (h > 0 ? y / h * 100 : 0) + '%';
-}
+const drawer = $('drawer'), burger = $('burger');
+const setDrawer = o => { drawer.classList.toggle('open', o); (o ? $('drawerX') : burger).focus(); };
+burger.addEventListener('click', () => setDrawer(true));
+$('drawerX').addEventListener('click', () => setDrawer(false));
+addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
+drawer.querySelectorAll('[data-close]').forEach(a => a.addEventListener('click', () => drawer.classList.remove('open')));
 
-if (!reduced && typeof Lenis !== 'undefined') {
-  const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
-  lenis.on('scroll', e => {
-    ScrollTrigger.update();
-    updateScrollUI(e.scroll);
-  });
-  ScrollTrigger.scrollerProxy(document.documentElement, {
-    scrollTop(value) {
-      if (arguments.length) lenis.scrollTo(value, { immediate: true });
-      return lenis.scroll;
-    },
-    getBoundingClientRect() {
-      return { top: 0, left: 0, width: innerWidth, height: innerHeight };
-    },
-  });
-  ScrollTrigger.addEventListener('refresh', () => lenis.resize());
-  gsap.ticker.add(t => lenis.raf(t * 1000));
-  gsap.ticker.lagSmoothing(0);
-  window.__lenis = lenis;
-  document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
-    const t = document.querySelector(a.getAttribute('href'));
-    if (t) { e.preventDefault(); lenis.scrollTo(t, { offset: -72, duration: 1.1 }); }
-  }));
-  ScrollTrigger.refresh();
-} else {
-  addEventListener('scroll', () => updateScrollUI(scrollY), { passive: true });
-}
-
-/* mobile drawer */
-const drawer = document.getElementById('drawer');
-const openD = () => drawer.classList.add('open');
-const closeD = () => drawer.classList.remove('open');
-document.getElementById('burger').addEventListener('click', openD);
-document.getElementById('drawerX').addEventListener('click', closeD);
-drawer.querySelectorAll('[data-close]').forEach(a => a.addEventListener('click', () => setTimeout(closeD, 60)));
-
-/* marquee build */
-const mqItems = ['MULTITOUCH × 19','PYTHON SCRIPTING','RECORD & PLAYBACK','IMAGE MATCHING','ON-DEVICE OCR','SHORTCUTS','ROOT SHELL','REMOTE CONTROL','COLOR PICKER','SOCKET API · :6000'];
-const star = '<svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor"><path d="M6 0l1.5 4.5L12 6 7.5 7.5 6 12 4.5 7.5 0 6l4.5-1.5z"/></svg>';
-const trackHTML = mqItems.map(t => `<span class="mq-item">${star}${t}</span>`).join('');
-document.getElementById('mq').innerHTML = `<div class="marquee-track">${trackHTML}</div><div class="marquee-track" aria-hidden="true">${trackHTML}</div>`;
-
-/* hero entrance */
-gsap.to('.reveal-line > span', { y: 0, duration: 1.1, ease: 'power4.out', stagger: 0.1, delay: 0.15 });
-gsap.from('[data-hero-fade]', { opacity: 0, y: 26, duration: 1, ease: 'power3.out', stagger: 0.08, delay: 0.4 });
-
-/* reveals */
-document.querySelectorAll('[data-reveal]').forEach(el => {
-  gsap.from(el, { opacity: 0, y: 32, duration: 0.85, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%' } });
-});
-
-/* counters */
-document.querySelectorAll('[data-count]').forEach(el => {
-  const end = +el.dataset.count;
-  ScrollTrigger.create({ trigger: el, start: 'top 92%', once: true, onEnter: () => {
-    gsap.to({ v: 0 }, { v: end, duration: 1.6, ease: 'power2.out', onUpdate: function(){ el.textContent = Math.round(this.targets()[0].v); } });
-  }});
-});
-
-/* spotlight cards */
-document.querySelectorAll('.card').forEach(c => c.addEventListener('mousemove', e => {
-  const r = c.getBoundingClientRect();
-  c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-  c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  const text = b.closest('.code-window').querySelector('pre').innerText;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Failed'; }
+  setTimeout(() => b.textContent = 'Copy', 1500);
 }));
-
-/* copy buttons */
-document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => {
-  const pre = btn.closest('.code-window').querySelector('pre');
-  navigator.clipboard.writeText(pre.innerText).then(() => {
-    btn.textContent = 'COPIED ✓'; btn.classList.add('ok');
-    setTimeout(() => { btn.textContent = 'COPY'; btn.classList.remove('ok'); }, 1500);
-  });
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('[data-tabpane]').forEach(p => p.classList.toggle('hidden', p.dataset.tabpane !== b.dataset.tab));
 }));
-
-/* install tabs */
-document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === btn));
-  document.querySelectorAll('[data-tabpane]').forEach(p => p.classList.toggle('hidden', p.dataset.tabpane !== btn.dataset.tab));
+const filters = document.querySelectorAll('#apiFilter .pill-tab');
+filters.forEach(b => b.addEventListener('click', () => {
+  filters.forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('#apiBody tr').forEach(tr => tr.hidden = b.dataset.f !== 'all' && tr.dataset.cat !== b.dataset.f);
 }));
+const links = [...document.querySelectorAll('#docNav .doc-link')];
+const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting)
+  links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-20% 0px -70% 0px' });
+links.forEach(l => { const s = document.querySelector(l.getAttribute('href')); if (s) spy.observe(s); });
 
-/* api filter */
-const apiBtns = document.querySelectorAll('#apiFilter .pill-tab');
-apiBtns.forEach(btn => btn.addEventListener('click', () => {
-  apiBtns.forEach(b => b.classList.toggle('active', b === btn));
-  const f = btn.dataset.f;
-  document.querySelectorAll('#apiBody tr').forEach(tr =>
-    tr.style.display = (f === 'all' || tr.dataset.cat === f) ? '' : 'none');
-}));
-
-/* docs scroll-spy */
-const docLinks = [...document.querySelectorAll('#docNav .doc-link')];
-docLinks.forEach(l => {
-  const sec = document.querySelector(l.getAttribute('href'));
-  if (!sec) return;
-  ScrollTrigger.create({ trigger: sec, start: 'top 40%', end: 'bottom 40%',
-    onToggle: s => { if (s.isActive) { docLinks.forEach(x => x.classList.remove('active')); l.classList.add('active'); } } });
-});
-
-/* phone tilt + float */
-const phone = document.getElementById('phone');
-if (phone && !reduced) {
-  const stage = phone.closest('.phone-stage');
-  if (!isMobile) {
-    stage.addEventListener('mousemove', e => {
-      const r = stage.getBoundingClientRect();
-      gsap.to(phone, { rotateX: ((e.clientY - r.top)/r.height - .5) * -8, rotateY: ((e.clientX - r.left)/r.width - .5) * 10, duration: .7, ease: 'power2.out' });
-    });
-    stage.addEventListener('mouseleave', () => gsap.to(phone, { rotateX: 0, rotateY: 0, duration: 1, ease: 'elastic.out(1,.6)' }));
-  }
-  gsap.to(phone, { y: -12, duration: 3.2, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-  document.querySelectorAll('.float-chip').forEach((c, i) => gsap.to(c, { y: i % 2 ? 10 : -10, duration: 2.6 + i * .5, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
-}
-
-/* phone gesture replay */
-(function gestureLoop(){
-  const dot = document.getElementById('touchDot'); const trail = document.getElementById('trail');
-  if (!dot || !trail || reduced) return;
-  const screen = dot.parentElement, ctx = trail.getContext('2d'); let pts = [];
-  function fit(){ trail.width = trail.offsetWidth*2; trail.height = trail.offsetHeight*2; ctx.setTransform(2,0,0,2,0,0); }
-  fit(); addEventListener('resize', fit);
-  const path = [[50,78,300],[50,42,0],[50,42,420],[26,30,0],[26,30,380],[74,30,0],[74,30,380],[50,60,0],[50,60,600]];
-  let seg = 0, t = 0, last = performance.now();
-  function ring(xp, yp){ const r = document.createElement('div'); r.className = 'touch-ring';
-    r.style.cssText = `left:${xp}%;top:${yp}%;width:20px;height:20px;margin:-10px 0 0 -10px;opacity:1`; screen.appendChild(r);
-    gsap.to(r, { width: 64, height: 64, margin: '-32px 0 0 -32px', opacity: 0, duration: .8, ease: 'power2.out', onComplete: () => r.remove() }); }
-  function frame(now){
-    const dt = now - last; last = now; const a = path[seg], b = path[(seg+1)%path.length];
-    if (t < a[2]) t += dt;
-    else { const p = Math.min((t - a[2]) / 700, 1); const e = p<.5 ? 2*p*p : 1-Math.pow(-2*p+2,2)/2;
-      const x = a[0]+(b[0]-a[0])*e, y = a[1]+(b[1]-a[1])*e;
-      dot.style.left = x+'%'; dot.style.top = y+'%'; dot.style.opacity = 1;
-      pts.push({ x: x/100*trail.offsetWidth, y: y/100*trail.offsetHeight, a: 1 }); t += dt;
-      if (p >= 1) { seg = (seg+1)%path.length; t = 0; if (path[seg][2] > 350) ring(b[0], b[1]); } }
-    ctx.clearRect(0,0,trail.offsetWidth,trail.offsetHeight); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let i = 1; i < pts.length; i++){ ctx.strokeStyle = `rgba(0,240,255,${pts[i].a*.5})`; ctx.lineWidth = 2.5*pts[i].a;
-      ctx.beginPath(); ctx.moveTo(pts[i-1].x, pts[i-1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke(); }
-    pts.forEach(p => p.a -= .016); pts = pts.filter(p => p.a > 0); requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-})();
-
-/* hero interactive touch field — particles + cursor ripples = "touch anything" */
-(function touchField(){
-  const cv = document.getElementById('touchField'); if (!cv || reduced) return;
-  const ctx = cv.getContext('2d'); let W, H, ps, ripples = []; const mouse = { x: -999, y: -999 };
-  function init(){ W = cv.width = cv.offsetWidth; H = cv.height = cv.offsetHeight;
-    const n = Math.min(isMobile ? 34 : 76, Math.floor(W*H/20000));
-    ps = Array.from({length:n}, () => ({ x: Math.random()*W, y: Math.random()*H, vx:(Math.random()-.5)*.22, vy:(Math.random()-.5)*.22, r: Math.random()*1.5+.5 })); }
-  init(); addEventListener('resize', init);
-  const sec = document.getElementById('top');
-  sec.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; }, { passive: true });
-  sec.addEventListener('pointerleave', () => { mouse.x = mouse.y = -999; });
-  sec.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); ripples.push({ x: e.clientX-r.left, y: e.clientY-r.top, rad: 0, a: 1 }); }, { passive: true });
-  (function draw(){
-    ctx.clearRect(0,0,W,H);
-    for (const p of ps){
-      p.x += p.vx; p.y += p.vy;
-      if (p.x<0||p.x>W) p.vx*=-1; if (p.y<0||p.y>H) p.vy*=-1;
-      const dx = p.x-mouse.x, dy = p.y-mouse.y, d2 = dx*dx+dy*dy;
-      if (d2 < 14000){ const f = (1-d2/14000)*1.6; p.x += dx/Math.sqrt(d2+1)*f; p.y += dy/Math.sqrt(d2+1)*f; }
-      ctx.fillStyle = 'rgba(0,240,255,.4)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+/* Hero demo. Coordinates are 1170x2532 screenshot pixels, the same ones the script passes to touch(). */
+(() => {
+  const scr = $('scr'), rows = $('rows'), dot = $('dot'), box = $('match'), typed = $('typed'), toast = $('toast'), btn = $('playBtn');
+  const lines = [...document.querySelectorAll('#script .ln')], text = 'Typed by ZXTouch';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused = reduced, visible = false;
+  const running = () => !paused && visible && !document.hidden;
+  // Clock that only advances while the demo is playing.
+  const wait = (ms, tick) => new Promise(done => { let t = 0, last = performance.now();
+    const f = now => { if (running()) t += Math.min(now - last, 50); last = now; const p = Math.min(t / ms, 1); tick && tick(p); p < 1 ? requestAnimationFrame(f) : done(); };
+    requestAnimationFrame(f); });
+  const at = (...n) => lines.forEach((l, i) => l.classList.toggle('on', n.includes(i + 1)));
+  const finger = (x, y) => { dot.style.transform = `translate(${x / 3}px,${y / 3}px)`; dot.classList.toggle('flip', x > 700); dot.firstElementChild.textContent = `(${Math.round(x)}, ${Math.round(y)})`; };
+  const reset = () => { scr.className = 'scr'; rows.style.transform = ''; typed.textContent = ''; [dot, box, toast].forEach(e => e.classList.remove('on')); };
+  Object.assign(box.style, { left: '338px', top: '766px', width: '24px', height: '24px' });
+  async function play() {
+    for (;;) {
+      reset(); at(1); await wait(900);
+      at(2); scr.classList.add('opened'); await wait(650);
+      at(3); await wait(800);
+      at(5); finger(585, 1800); dot.classList.add('on'); await wait(350);
+      at(6, 7); await wait(850, p => { const y = 1800 - 900 * p; finger(585, y); rows.style.transform = `translateY(${(y - 1800) / 3}px)`; });
+      at(8); dot.classList.remove('on'); await wait(500);
+      at(10); box.classList.add('on'); await wait(1000);
+      at(11, 12); await wait(700);
+      at(13); finger(1050, 2334); dot.classList.add('on'); await wait(380);
+      at(14); dot.classList.remove('on'); box.classList.remove('on'); scr.classList.add('editing', 'typing'); await wait(700);
+      at(16); await wait(350); typed.textContent = text; await wait(900);
+      at(17); toast.classList.add('on'); await wait(1900); toast.classList.remove('on'); await wait(900);
+      at(); await wait(500);
     }
-    for (let i=0;i<ps.length;i++) for (let j=i+1;j<ps.length;j++){
-      const dx = ps[i].x-ps[j].x, dy = ps[i].y-ps[j].y, d = dx*dx+dy*dy;
-      if (d < 15000){ ctx.strokeStyle = `rgba(0,240,255,${(1-d/15000)*.085})`; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(ps[i].x,ps[i].y); ctx.lineTo(ps[j].x,ps[j].y); ctx.stroke(); } }
-    if (mouse.x > -900){ ctx.strokeStyle = 'rgba(0,240,255,.5)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 5, 0, 7); ctx.stroke(); }
-    ripples.forEach(r => { r.rad += 4; r.a -= .02; ctx.strokeStyle = `rgba(0,240,255,${r.a})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(r.x, r.y, r.rad, 0, 7); ctx.stroke(); });
-    ripples = ripples.filter(r => r.a > 0);
-    requestAnimationFrame(draw);
-  })();
+  }
+  const label = () => { btn.textContent = paused ? 'Play' : 'Pause'; btn.setAttribute('aria-pressed', paused); };
+  btn.addEventListener('click', () => { paused = !paused; label(); if (!paused && !started) { started = true; play(); } });
+  new IntersectionObserver(e => visible = e[0].isIntersecting).observe(document.querySelector('.phone'));
+  let started = !reduced; label();
+  if (started) play();
+  else { scr.classList.add('opened', 'editing', 'typing'); typed.textContent = text; toast.classList.add('on'); at(17); }
 })();
 </script>
 </body>
