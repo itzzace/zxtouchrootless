@@ -3,6 +3,10 @@
 
 #import "ZXPanelView.h"
 
+// Turning helpers shared with the screen picker.
+CGFloat ZXPanelAngleForOrientation(UIInterfaceOrientation orientation);
+CGFloat ZXPanelAngleBetween(id<UICoordinateSpace> from, id<UICoordinateSpace> to);
+
 // Puts the panel on screen, keeps it turned the same way as the app in front,
 // and lets it be dragged. The window is only as big as the panel, so the app
 // around it still gets its touches. Main thread only.

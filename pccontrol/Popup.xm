@@ -1,6 +1,8 @@
 #import "Popup.h"
 #include <roothide.h>
 #import "Panel/ZXPanelWindow.h"
+#import "Panel/ZXScreenPicker.h"
+#import "ColorPicker.h"
 #import "../zxtouch/zxtouch/AppearanceSetting.h"
 #import "Screen.h"
 #import "Record.h"
@@ -19,6 +21,7 @@ static NSString *const kPanelOptionsKey = @"panel_options";
 @implementation PopupWindow
 {
     ZXPanelWindow *_window;
+    ZXScreenPicker *_picker;
     NSTimer       *_refreshTimer;
     BOOL           isShown;
 }
@@ -88,6 +91,8 @@ static NSString *const kPanelOptionsKey = @"panel_options";
     ZXPanelState state = isRecordingStart() ? ZXPanelStateRecording : (isScriptPlaying() ? ZXPanelStateRunning : ZXPanelStateIdle);
     [_window.panel setState:state
                 runningPath:state == ZXPanelStateRunning ? currentScriptPath() : nil
+                        run:currentScriptRun()
+                      total:currentScriptTotalRuns()
                     elapsed:state == ZXPanelStateRecording ? CFAbsoluteTimeGetCurrent() - recordingStartTime() : 0];
 }
 
@@ -97,7 +102,9 @@ static NSString *const kPanelOptionsKey = @"panel_options";
     NSString *base = folder ?: getScriptsFolder();
     NSFileManager *files = [NSFileManager defaultManager];
     NSMutableArray<ZXPanelItem *> *items = [NSMutableArray array];
-    NSArray *names = [[files contentsOfDirectoryAtPath:base error:nil] sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+    NSArray *names = [[files contentsOfDirectoryAtPath:base error:nil] sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        return [a.stringByDeletingPathExtension localizedStandardCompare:b.stringByDeletingPathExtension];
+    }];
     for (NSString *name in names) {
         BOOL isFolder = NO;
         NSString *path = [base stringByAppendingPathComponent:name];
@@ -158,15 +165,17 @@ static NSString *const kPanelOptionsKey = @"panel_options";
 - (void) panelStop {
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
         if (isRecordingStart()) {
-            stopRecording();
-        } else if (isScriptPlaying()) {
+            // Out of the way while the name is typed, then back to show it.
+            [self hide];
+            stopRecordingAndAskForName(^{ [self show]; });
+            return;
+        }
+        if (isScriptPlaying()) {
             NSError *err = nil;
             stopScriptPlaying(&err);
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             [self refresh];
-            // Show a recording that was just saved.
-            if (isShown) [_window.panel reloadList];
         });
     });
 }
@@ -177,6 +186,30 @@ static NSString *const kPanelOptionsKey = @"panel_options";
         NSError *err = nil;
         startRecording(0, &err);
         if (err) showAlertBox(@"Error", [NSString stringWithFormat:@"Unable to start recording: %@", [err localizedDescription]], 999);
+    });
+}
+
+- (void) panelPickFromScreen {
+    [self hide];
+    // Long enough for the panel to be gone from the picture.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        CGImageRef screen = [Screen createScreenShotCGImageRef];
+        if (!screen) {
+            showAlertBox(@"Error", @"Unable to take a picture of the screen.", 999);
+            return;
+        }
+        _picker = [[ZXScreenPicker alloc] init];
+        _picker.imageFolder = [getScriptsFolder() stringByAppendingPathComponent:@"images"];
+        _picker.colorAt = ^NSDictionary *(CGImageRef image, int x, int y) {
+            return [ColorPicker colorAtPositionFromCGImage:image x:x andY:y];
+        };
+        __weak PopupWindow *weakSelf = self;
+        _picker.closed = ^{
+            PopupWindow *strongSelf = weakSelf;
+            if (strongSelf) strongSelf->_picker = nil;
+        };
+        [_picker showImage:screen inScene:[self scene] orientation:(UIInterfaceOrientation)[Screen getScreenOrientation]];
+        CGImageRelease(screen);
     });
 }
 

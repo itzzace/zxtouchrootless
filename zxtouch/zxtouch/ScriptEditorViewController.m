@@ -6,6 +6,8 @@
 //
 
 #import "ScriptEditorViewController.h"
+#import "Config.h"
+#import "Util.h"
 
 @interface ScriptEditorViewController ()
 
@@ -16,6 +18,15 @@
     NSString *currentFilePath;
     BOOL isSaveButtonShown;
     BOOL isApplyingHighlight;
+
+    NSString *bundlePath;      // set when this file is the one the script runs
+    UIBarButtonItem *runButton;
+    UIView *outputPanel;
+    UILabel *outputTitle;
+    UITextView *outputText;
+    NSTimer *outputTimer;
+    unsigned long long logStart;
+    BOOL running, startedHere, stoppedHere;
 }
 
 - (void)viewDidLoad {
@@ -31,6 +42,8 @@
     _textInput.autocapitalizationType = UITextAutocapitalizationTypeNone;
     [self applySyntaxHighlightingPreservingSelection:NO];
     isSaveButtonShown = NO;
+    [self findBundle];
+    [self updateButtons];
 }
 
 - (void) setFile:(NSString*)file {
@@ -38,24 +51,185 @@
 }
 
 - (void) showSaveButton {
-    if (!isSaveButtonShown)
-    {
-        UIBarButtonItem *save = [[UIBarButtonItem alloc] initWithTitle:@"Save"
-                                         style:UIBarButtonItemStylePlain
-                                        target:self
-                                        action:@selector(saveFile)];
-        
-        [self.navigationItem setRightBarButtonItem:save animated:YES];
-        isSaveButtonShown = YES;
-    }
+    if (isSaveButtonShown) return;
+    isSaveButtonShown = YES;
+    [self updateButtons];
 }
 
 - (void) hideSaveButton {
-    if (isSaveButtonShown)
-    {
-        [self.navigationItem setRightBarButtonItem:nil animated:YES];
-        isSaveButtonShown = NO;
+    if (!isSaveButtonShown) return;
+    isSaveButtonShown = NO;
+    [self updateButtons];
+}
+
+- (void)updateButtons {
+    NSMutableArray *items = [NSMutableArray array];
+    if (bundlePath) {
+        runButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:running ? @"stop.fill" : @"play.fill"]
+            style:UIBarButtonItemStylePlain target:self action:@selector(runOrStop)];
+        runButton.accessibilityLabel = running ? @"Stop" : @"Run";
+        runButton.tintColor = running ? [UIColor colorNamed:@"AccentColor"] : [UIColor systemGreenColor];
+        [items addObject:runButton];
     }
+    if (isSaveButtonShown) [items addObject:[[UIBarButtonItem alloc] initWithTitle:@"Save" style:UIBarButtonItemStylePlain target:self action:@selector(saveFile)]];
+    [self.navigationItem setRightBarButtonItems:items animated:YES];
+}
+
+#pragma mark - Running
+
+// Only the file a script starts from can be run.
+- (void)findBundle {
+    NSString *folder = [currentFilePath stringByDeletingLastPathComponent];
+    if (![folder.pathExtension isEqualToString:@"bdl"]) return;
+    NSString *entry = [NSDictionary dictionaryWithContentsOfFile:[folder stringByAppendingPathComponent:@"info.plist"]][@"Entry"];
+    if ([entry isKindOfClass:[NSString class]] && [entry isEqualToString:currentFilePath.lastPathComponent] && [entry.pathExtension.lowercaseString isEqualToString:@"py"]) bundlePath = folder;
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [outputTimer invalidate];
+    outputTimer = nil;
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    if (outputPanel) [self startWatching];
+}
+
+- (void)startWatching {
+    [outputTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    outputTimer = [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) { [weakSelf refreshOutput]; }];
+}
+
+- (void)runOrStop {
+    if (running) {
+        stoppedHere = YES;
+        [ZXScriptStatus stop:^(NSString *error) { [self refreshOutput]; }];
+        return;
+    }
+    [self.view endEditing:YES];
+    if (isSaveButtonShown) {
+        [self saveFile];
+        if (isSaveButtonShown) return; // the save failed and said why
+    }
+    [self showOutputPanel];
+    logStart = [[[NSFileManager defaultManager] attributesOfItemAtPath:RUNTIME_OUTPUT_PATH error:nil] fileSize];
+    outputText.attributedText = nil;
+    outputTitle.text = @"Starting";
+    outputTitle.textColor = [UIColor secondaryLabelColor];
+    startedHere = NO;
+    stoppedHere = NO;
+    [ZXScriptStatus play:bundlePath completion:^(NSString *error) {
+        if (error) {
+            self->outputTitle.text = @"Could not run";
+            self->outputTitle.textColor = [UIColor systemOrangeColor];
+            self->outputText.attributedText = [self outputString:error];
+            return;
+        }
+        self->startedHere = YES;
+        [self startWatching];
+        [self refreshOutput];
+    }];
+}
+
+- (NSAttributedString *)outputString:(NSString *)text {
+    return [[NSAttributedString alloc] initWithString:text attributes:@{
+        NSFontAttributeName: [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular], NSForegroundColorAttributeName: [UIColor labelColor] }];
+}
+
+// The part of the log written since Run was tapped, without the time stamps.
+- (NSString *)newOutput {
+    NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:RUNTIME_OUTPUT_PATH];
+    if (!file) return @"";
+    unsigned long long end = [file seekToEndOfFile];
+    if (end < logStart) logStart = 0; // the log was cleared
+    unsigned long long limit = 128 * 1024;
+    [file seekToFileOffset:end - logStart > limit ? end - limit : logStart];
+    NSData *data = [file readDataToEndOfFile];
+    [file closeFile];
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
+    NSRegularExpression *stamp = [NSRegularExpression regularExpressionWithPattern:@"^\\d\\d-\\d\\d-\\d{4} \\d\\d:\\d\\d:\\d\\d: (Start running script\\. Script path: .*\\n?)?" options:NSRegularExpressionAnchorsMatchLines error:nil];
+    return [stamp stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, text.length) withTemplate:@""];
+}
+
+- (void)refreshOutput {
+    [ZXScriptStatus fetch:^(ZXScriptStatus *status) {
+        BOOL now = status.running && [status.path isEqualToString:self->bundlePath];
+        if (now != self->running) {
+            self->running = now;
+            [self updateButtons];
+        }
+        if (!self->startedHere) return;
+        NSString *output = [self newOutput];
+        BOOL failed = !self->stoppedHere && ([output containsString:@"Traceback (most recent call last)"] || [output containsString:@"SyntaxError:"]);
+        NSString *title = now ? status.text : (self->stoppedHere ? @"Stopped" : (failed ? @"Stopped with an error" : @"Finished"));
+        self->outputTitle.text = title;
+        self->outputTitle.textColor = failed ? [UIColor systemOrangeColor] : (now ? [UIColor systemGreenColor] : [UIColor secondaryLabelColor]);
+        if (output.length == 0) output = now ? @"" : @"No output. Use print() to show something here.";
+        if (![self->outputText.text isEqualToString:output]) {
+            self->outputText.attributedText = [self outputString:output];
+            [self->outputText scrollRangeToVisible:NSMakeRange(output.length, 0)];
+        }
+    }];
+}
+
+- (void)showOutputPanel {
+    if (outputPanel) return;
+    outputPanel = [[UIView alloc] init];
+    outputPanel.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    outputPanel.layer.cornerRadius = 20;
+    outputPanel.layer.cornerCurve = kCACornerCurveContinuous;
+    outputPanel.clipsToBounds = YES;
+    outputTitle = [[UILabel alloc] init];
+    outputTitle.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    [close setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
+    close.tintColor = [UIColor secondaryLabelColor];
+    close.accessibilityLabel = @"Close output";
+    [close addTarget:self action:@selector(closeOutput) forControlEvents:UIControlEventTouchUpInside];
+    outputText = [[UITextView alloc] init];
+    outputText.editable = NO;
+    outputText.backgroundColor = [UIColor clearColor];
+    outputText.textContainerInset = UIEdgeInsetsMake(0, 11, 12, 11);
+    for (UIView *view in @[outputTitle, close, outputText]) {
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        [outputPanel addSubview:view];
+    }
+    outputPanel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:outputPanel];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [outputPanel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12],
+        [outputPanel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12],
+        [outputPanel.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-8],
+        [outputPanel.heightAnchor constraintEqualToAnchor:safe.heightAnchor multiplier:0.36],
+        [outputTitle.leadingAnchor constraintEqualToAnchor:outputPanel.leadingAnchor constant:16],
+        [outputTitle.centerYAnchor constraintEqualToAnchor:close.centerYAnchor],
+        [outputTitle.trailingAnchor constraintLessThanOrEqualToAnchor:close.leadingAnchor],
+        [close.topAnchor constraintEqualToAnchor:outputPanel.topAnchor],
+        [close.trailingAnchor constraintEqualToAnchor:outputPanel.trailingAnchor],
+        [close.widthAnchor constraintEqualToConstant:48],
+        [close.heightAnchor constraintEqualToConstant:44],
+        [outputText.topAnchor constraintEqualToAnchor:close.bottomAnchor],
+        [outputText.leadingAnchor constraintEqualToAnchor:outputPanel.leadingAnchor],
+        [outputText.trailingAnchor constraintEqualToAnchor:outputPanel.trailingAnchor],
+        [outputText.bottomAnchor constraintEqualToAnchor:outputPanel.bottomAnchor],
+    ]];
+    [self.view layoutIfNeeded];
+    // Keep the last lines of code reachable above the panel.
+    UIEdgeInsets inset = _textInput.contentInset;
+    inset.bottom = outputPanel.bounds.size.height + 16;
+    _textInput.contentInset = inset;
+}
+
+- (void)closeOutput {
+    [outputPanel removeFromSuperview];
+    outputPanel = nil;
+    UIEdgeInsets inset = _textInput.contentInset;
+    inset.bottom = 0;
+    _textInput.contentInset = inset;
+    if (!running) { [outputTimer invalidate]; outputTimer = nil; }
 }
 
 - (void)textViewDidChange:(UITextView *)textView {
@@ -126,6 +300,7 @@
          
         [alert addAction:defaultAction];
         [self presentViewController:alert animated:YES completion:nil];
+        return;
     }
     [self hideSaveButton];
 }

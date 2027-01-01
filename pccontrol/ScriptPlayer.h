@@ -18,6 +18,7 @@
 - (BOOL)isPlaying;
 - (NSString*)getCurrentBundlePath;
 - (int)getCompletedRuns;
+- (int)getTotalRuns;
 
 @end
 

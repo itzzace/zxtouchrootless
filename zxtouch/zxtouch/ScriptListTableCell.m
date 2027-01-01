@@ -12,6 +12,8 @@
 @implementation ScriptListTableCell
 {
     NSString* filePath;
+    BOOL isRunning;
+    UILabel *detailLabel;
 }
 
 - (UIImage *)symbolNamed:(NSString *)symbolName fallback:(NSString *)fallbackName {
@@ -57,27 +59,51 @@
             [button setImage:[self symbolNamed:@"ellipsis.circle" fallback:@"gearshape"] forState:UIControlStateNormal];
             button.tintColor = [UIColor secondaryLabelColor];
             button.backgroundColor = [UIColor clearColor];
+            button.showsMenuAsPrimaryAction = YES;
+            _moreButton = button;
         }
     }
 }
 
 - (IBAction)playButtonClick:(id)sender {
-    Socket *springBoardSocket = [[Socket alloc] init];
-    [springBoardSocket connect:@"127.0.0.1" byPort:6000];
-    
-    [springBoardSocket send:[NSString stringWithFormat:@"19%@", filePath]];
-    NSString* result = [springBoardSocket recv:1024];
-    if (result.length == 0)
-    {
-        // Empty means the socket timed out or closed with no reply. Indexing
-        // into it would raise an NSRangeException and take the app down.
-        [Util showAlertBoxWithOneOption:_parentViewController title:@"Error" message:@"ZXTouch did not respond. Make sure the tweak is running, then try again." buttonString:@"OK"];
+    _playButton.enabled = NO;
+    __weak typeof(self) weakSelf = self;
+    void (^finished)(NSString *) = ^(NSString *error) {
+        ScriptListTableCell *cell = weakSelf;
+        if (!cell) return;
+        cell.playButton.enabled = YES;
+        if (error) [Util showAlertBoxWithOneOption:cell.parentViewController title:@"Error" message:error buttonString:@"OK"];
+        if (cell.changed) cell.changed();
+    };
+    if (isRunning) [ZXScriptStatus stop:finished];
+    else [ZXScriptStatus play:filePath completion:finished];
+}
+
+- (void)setRunning:(BOOL)running detail:(NSString *)detail {
+    isRunning = running;
+    [_playButton setImage:[self symbolNamed:running ? @"stop.circle.fill" : @"play.circle.fill" fallback:@"play-icon"] forState:UIControlStateNormal];
+    _playButton.tintColor = running ? [UIColor colorNamed:@"AccentColor"] : [UIColor systemGreenColor];
+    _playButton.accessibilityLabel = running ? @"Stop" : @"Play";
+
+    NSString *name = [filePath lastPathComponent];
+    if ([name.pathExtension isEqualToString:@"bdl"]) name = name.stringByDeletingPathExtension;
+    _scriptTitle.text = name;
+
+    if (!detailLabel) {
+        detailLabel = [[UILabel alloc] init];
+        detailLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+        detailLabel.textColor = [UIColor systemGreenColor];
+        detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.contentView addSubview:detailLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [detailLabel.leadingAnchor constraintEqualToAnchor:_scriptTitle.leadingAnchor],
+            [detailLabel.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor constant:11],
+            [detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_playButton.leadingAnchor constant:-10],
+        ]];
     }
-    else if ([result characterAtIndex:0] != '0')
-    {
-        [Util showAlertBoxWithOneOption:_parentViewController title:@"Error" message:[NSString stringWithFormat:@"Cannot play script. Error: %@", result] buttonString:@"OK"];
-    }
-    [springBoardSocket close];
+    detailLabel.text = detail;
+    // Makes room for the second line.
+    _scriptTitle.transform = detail ? CGAffineTransformMakeTranslation(0, -9) : CGAffineTransformIdentity;
 }
 
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated {
@@ -100,6 +126,7 @@
 
 - (void) setPropertyWithPath:(NSString*)path{
     filePath = path;
+    isRunning = NO;
     
     BOOL isDir = NO;
     NSString *name = [path lastPathComponent];

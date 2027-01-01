@@ -33,6 +33,7 @@ typedef NS_ENUM(NSInteger, ZXPanelState) {
 - (void)panelRunItem:(ZXPanelItem *)item options:(ZXPanelOptions *)options;
 - (void)panelStop;
 - (void)panelRecord;
+- (void)panelPickFromScreen;
 - (void)panelClose;
 @end
 
@@ -44,9 +45,8 @@ typedef NS_ENUM(NSInteger, ZXPanelState) {
 
 + (CGSize)sizeForScreen:(CGSize)screen;
 - (void)showTopFolder;
-// Reads the folder on screen again. Does nothing while options are open.
-- (void)reloadList;
-- (void)setState:(ZXPanelState)state runningPath:(NSString *)path elapsed:(NSTimeInterval)elapsed;
+// run and total count from 1. They only show when total is more than 1.
+- (void)setState:(ZXPanelState)state runningPath:(NSString *)path run:(NSInteger)run total:(NSInteger)total elapsed:(NSTimeInterval)elapsed;
 @end
 
 #endif

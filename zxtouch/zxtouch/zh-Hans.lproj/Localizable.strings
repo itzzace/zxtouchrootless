@@ -61,3 +61,8 @@
 
 "script" = "脚本";
 "doubleClickShowPopup" = "双击下音量键打开控制面板";
+
+"newScript" = "新建脚本";
+"newFolder" = "新建文件夹";
+"importImage" = "Import Image";
+"importFile" = "Import File";

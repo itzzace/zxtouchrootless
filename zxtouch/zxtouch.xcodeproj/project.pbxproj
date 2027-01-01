@@ -34,9 +34,6 @@
 		965E8C9525B31DD100FDD35C /* Util.m in Sources */ = {isa = PBXBuildFile; fileRef = 965E8C9425B31DD100FDD35C /* Util.m */; };
 		965E8CC225B3682C00FDD35C /* LogViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 965E8CC025B3682C00FDD35C /* LogViewController.m */; };
 		965E8CCA25B36A0F00FDD35C /* LogViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 965E8CCC25B36A0F00FDD35C /* LogViewController.xib */; };
-		965E8CD425B36A5F00FDD35C /* AdderPopOverViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 965E8CD625B36A5F00FDD35C /* AdderPopOverViewController.xib */; };
-		966598C525BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 966598C325BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.m */; };
-		966598C625BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 966598C425BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.xib */; };
 		966598CE25BD4E3000F18DEB /* TableViewCellWithSingleButton.m in Sources */ = {isa = PBXBuildFile; fileRef = 966598CC25BD4E3000F18DEB /* TableViewCellWithSingleButton.m */; };
 		966598CF25BD4E3000F18DEB /* TableViewCellWithSingleButton.xib in Resources */ = {isa = PBXBuildFile; fileRef = 966598CD25BD4E3000F18DEB /* TableViewCellWithSingleButton.xib */; };
 		966598DC25BD5DF900F18DEB /* PlaySettingsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 966598DA25BD5DF900F18DEB /* PlaySettingsViewController.m */; };
@@ -201,11 +198,6 @@
 		965E8CC025B3682C00FDD35C /* LogViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LogViewController.m; sourceTree = "<group>"; };
 		965E8CCB25B36A0F00FDD35C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = "zh-Hans"; path = "zh-Hans.lproj/LogViewController.xib"; sourceTree = "<group>"; };
 		965E8CD025B36A4500FDD35C /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/LogViewController.xib; sourceTree = "<group>"; };
-		965E8CD525B36A5F00FDD35C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = "zh-Hans"; path = "zh-Hans.lproj/AdderPopOverViewController.xib"; sourceTree = "<group>"; };
-		965E8CDA25B36A6500FDD35C /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/AdderPopOverViewController.xib; sourceTree = "<group>"; };
-		966598C225BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MoreOptionsPopOverTableViewController.h; sourceTree = "<group>"; };
-		966598C325BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MoreOptionsPopOverTableViewController.m; sourceTree = "<group>"; };
-		966598C425BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = MoreOptionsPopOverTableViewController.xib; sourceTree = "<group>"; };
 		966598CB25BD4E3000F18DEB /* TableViewCellWithSingleButton.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TableViewCellWithSingleButton.h; sourceTree = "<group>"; };
 		966598CC25BD4E3000F18DEB /* TableViewCellWithSingleButton.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TableViewCellWithSingleButton.m; sourceTree = "<group>"; };
 		966598CD25BD4E3000F18DEB /* TableViewCellWithSingleButton.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = TableViewCellWithSingleButton.xib; sourceTree = "<group>"; };
@@ -451,10 +443,6 @@
 			children = (
 				965E8C8B25B2BEFD00FDD35C /* AdderPopOverViewController.h */,
 				965E8C8C25B2BEFD00FDD35C /* AdderPopOverViewController.m */,
-				965E8CD625B36A5F00FDD35C /* AdderPopOverViewController.xib */,
-				966598C225BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.h */,
-				966598C325BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.m */,
-				966598C425BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.xib */,
 			);
 			path = ScriptManagement;
 			sourceTree = "<group>";
@@ -815,13 +803,11 @@
 				966598EE25BD6DF900F18DEB /* TableViewCellWithInput.xib in Resources */,
 				964DF11D25B9E9AC006061B4 /* index.html in Resources */,
 				96D7E5B12581F99B00B39A81 /* LaunchScreen.storyboard in Resources */,
-				965E8CD425B36A5F00FDD35C /* AdderPopOverViewController.xib in Resources */,
 				961098F5259E1DE500919CA1 /* Localizable.strings in Resources */,
 				965E8CCA25B36A0F00FDD35C /* LogViewController.xib in Resources */,
 				96D7E5AE2581F99B00B39A81 /* Assets.xcassets in Resources */,
 				9684FFE125B84AE200549FC8 /* TableViewCellWithSwitch.xib in Resources */,
 				96D7E5AC2581F99900B39A81 /* Main.storyboard in Resources */,
-				966598C625BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.xib in Resources */,
 				9684FFE925B8569A00549FC8 /* TableViewCellWithSlider.xib in Resources */,
 				96D3EE4325C1C9FE002B0000 /* TableViewCellSingleChoice.xib in Resources */,
 				9684FFC825B6894B00549FC8 /* SettingPages.storyboard in Resources */,
@@ -895,7 +881,6 @@
 				96A2BC382587C20A008DE91F /* ScriptListTableCell.m in Sources */,
 				965DEC2025D288ED005BF7B9 /* ConfigManager.m in Sources */,
 				961B79AA25C1ACC20083DC41 /* PlaySettingsNavigationController.m in Sources */,
-				966598C525BD4CD400F18DEB /* MoreOptionsPopOverTableViewController.m in Sources */,
 				96D7E5B42581F99B00B39A81 /* main.m in Sources */,
 				96EE9A4225D3C787006B1243 /* Intents.intentdefinition in Sources */,
 				96D7E5A62581F99900B39A81 /* SceneDelegate.m in Sources */,
@@ -986,15 +971,6 @@
 				965E8CD025B36A4500FDD35C /* Base */,
 			);
 			name = LogViewController.xib;
-			sourceTree = "<group>";
-		};
-		965E8CD625B36A5F00FDD35C /* AdderPopOverViewController.xib */ = {
-			isa = PBXVariantGroup;
-			children = (
-				965E8CD525B36A5F00FDD35C /* zh-Hans */,
-				965E8CDA25B36A6500FDD35C /* Base */,
-			);
-			name = AdderPopOverViewController.xib;
 			sourceTree = "<group>";
 		};
 		96D7E5AA2581F99900B39A81 /* Main.storyboard */ = {

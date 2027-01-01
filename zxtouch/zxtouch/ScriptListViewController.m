@@ -13,8 +13,7 @@
 #import "ScriptManagement/AdderPopOverViewController.h"
 #import "ImageViewerViewController.h"
 #include "Config.h"
-#import "ScriptManagement/MoreOptionsPopOverTableViewController.h"
-#import "Socket.h"
+#import "ScriptPlaySettings/PlaySettingsNavigationController.h"
 #import "Util.h"
 
 @interface ScriptListViewController ()
@@ -26,6 +25,9 @@
     NSMutableArray *scriptList;
     NSString *currentFolder;
     UIRefreshControl *refreshControl;
+    AdderPopOverViewController *adder;
+    NSTimer *statusTimer;
+    ZXScriptStatus *status;
 }
 
 
@@ -50,16 +52,29 @@
 
 }
 
-- (IBAction)addButtonClick:(id)sender {
-    AdderPopOverViewController *contentVC = [[AdderPopOverViewController alloc] initWithNibName:@"AdderPopOverViewController" bundle:nil];
-    contentVC.modalPresentationStyle = UIModalPresentationPopover;
-    [contentVC setFolder:currentFolder];
-    [contentVC setUpperLevelViewController:self];
-    UIPopoverPresentationController *popPC = contentVC.popoverPresentationController;
-    popPC.permittedArrowDirections = UIPopoverArrowDirectionAny;
-    popPC.barButtonItem = sender;
-    popPC.delegate = contentVC;
-    [self presentViewController:contentVC animated:YES completion:nil];
+- (UIMenu *)addMenu {
+    if (!adder) {
+        adder = [[AdderPopOverViewController alloc] init];
+        [adder setUpperLevelViewController:self];
+    }
+    __weak typeof(self) weakSelf = self;
+    UIAction *(^item)(NSString *, NSString *, SEL) = ^(NSString *key, NSString *symbol, SEL action) {
+        return [UIAction actionWithTitle:NSLocalizedString(key, nil) image:[UIImage systemImageNamed:symbol] identifier:nil handler:^(UIAction *sender) {
+            ScriptListViewController *list = weakSelf;
+            if (!list) return;
+            [list->adder setFolder:list->currentFolder];
+            [UIApplication.sharedApplication sendAction:action to:list->adder from:sender forEvent:nil];
+        }];
+    };
+    UIMenu *import = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
+        item(@"importImage", @"photo", @selector(importImageButtonClick:)),
+        item(@"importFile", @"square.and.arrow.down", @selector(importFileButtonClick:)),
+    ]];
+    return [UIMenu menuWithTitle:@"" children:@[
+        item(@"newScript", @"chevron.left.forwardslash.chevron.right", @selector(createScriptButtonClick:)),
+        item(@"newFolder", @"folder.badge.plus", @selector(createFolderButtonClick:)),
+        import,
+    ]];
 }
 
 
@@ -89,10 +104,17 @@
     
     // Folders first, then everything else, both in the order Files would use.
     NSMutableArray *folders = [NSMutableArray array], *others = [NSMutableArray array];
-    for (NSString *fileName in [files sortedArrayUsingSelector:@selector(localizedStandardCompare:)])
+    // Compared without the extension, so "Taps" comes before "Taps 2".
+    files = [files sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSComparisonResult order = [a.stringByDeletingPathExtension localizedStandardCompare:b.stringByDeletingPathExtension];
+        return order ?: [a localizedStandardCompare:b];
+    }];
+    for (NSString *fileName in files)
     {
         if ([fileName hasPrefix:@"."]) continue;
-        NSString *filePath = [NSString stringWithFormat:@"%@/%@", path, fileName];
+        // Not joined with "/" by hand: a doubled slash would stop Play Settings,
+        // which are stored by path, from being found.
+        NSString *filePath = [path stringByAppendingPathComponent:fileName];
         BOOL isDir = NO;
         [[NSFileManager defaultManager] fileExistsAtPath:filePath isDirectory:&isDir];
         [(isDir && ![fileName.pathExtension isEqualToString:@"bdl"] ? folders : others) addObject:filePath];
@@ -110,6 +132,7 @@
         self.navigationController.navigationBar.prefersLargeTitles = YES;
         self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAutomatic;
     }
+    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
     self._scriptListTableView.backgroundColor = [UIColor systemGroupedBackgroundColor];
     self._scriptListTableView.rowHeight = 56;
     self._scriptListTableView.separatorInset = UIEdgeInsetsMake(0, 70, 0, 16);
@@ -133,7 +156,10 @@
     }
     
     scriptList = [self updateScriptList];
-    
+    UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:[self addMenu]];
+    add.accessibilityLabel = @"Add";
+    self.navigationItem.rightBarButtonItem = add;
+
     refreshControl = [[UIRefreshControl alloc]init];
     [refreshControl addTarget:self action:@selector(refreshTable) forControlEvents:UIControlEventValueChanged];
     self._scriptListTableView.refreshControl = refreshControl;
@@ -201,20 +227,175 @@
 }
 
 
-- (IBAction)moreButtonClicked:(id)sender {
-    CGPoint buttonPosition = [sender convertPoint:CGPointZero toView:self._scriptListTableView];
-    NSIndexPath *indexPath = [self._scriptListTableView indexPathForRowAtPoint:buttonPosition];
-    
-    MoreOptionsPopOverTableViewController *contentVC = [[MoreOptionsPopOverTableViewController alloc] initWithFolderPath:scriptList[indexPath.row]];
-    
-    contentVC.modalPresentationStyle = UIModalPresentationPopover;
-    [contentVC setUpperLevelViewController:self];
-    UIPopoverPresentationController *popPC = contentVC.popoverPresentationController;
-    popPC.permittedArrowDirections = UIPopoverArrowDirectionAny;
-    //popPC.barButtonItem = sender;
-    popPC.sourceView = sender;
-    popPC.delegate = contentVC;
-    [self presentViewController:contentVC animated:YES completion:nil];
+#pragma mark - Running scripts
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self updateStatus];
+    [statusTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    statusTimer = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) { [weakSelf updateStatus]; }];
+}
+
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    [statusTimer invalidate];
+    statusTimer = nil;
+}
+
+- (void)updateStatus {
+    __weak typeof(self) weakSelf = self;
+    [ZXScriptStatus fetch:^(ZXScriptStatus *latest) {
+        ScriptListViewController *list = weakSelf;
+        if (!list) return;
+        list->status = latest;
+        for (NSIndexPath *indexPath in list._scriptListTableView.indexPathsForVisibleRows) {
+            ScriptListTableCell *cell = [list._scriptListTableView cellForRowAtIndexPath:indexPath];
+            if (indexPath.row < list->scriptList.count) [list showStatusInCell:cell path:list->scriptList[indexPath.row]];
+        }
+    }];
+}
+
+- (void)showStatusInCell:(ScriptListTableCell *)cell path:(NSString *)path {
+    path = path.stringByStandardizingPath;
+    BOOL running = status.running && [status.path isEqualToString:path];
+    NSString *detail = running ? status.text : nil;
+    // A folder says which script inside it is running.
+    if (status.running && [status.path hasPrefix:[path stringByAppendingString:@"/"]]) {
+        detail = [NSString stringWithFormat:@"%@: %@", status.text, status.path.lastPathComponent.stringByDeletingPathExtension];
+    }
+    [cell setRunning:running detail:detail];
+}
+
+#pragma mark - The ••• menu
+
+- (UIMenu *)menuForPath:(NSString *)path {
+    __weak typeof(self) weakSelf = self;
+    UIAction *(^item)(NSString *, NSString *, void (^)(ScriptListViewController *)) = ^(NSString *title, NSString *symbol, void (^run)(ScriptListViewController *)) {
+        return [UIAction actionWithTitle:title image:[UIImage systemImageNamed:symbol] identifier:nil handler:^(UIAction *action) {
+            if (weakSelf) run(weakSelf);
+        }];
+    };
+    NSMutableArray *items = [NSMutableArray array];
+    if ([path.pathExtension isEqualToString:@"bdl"]) {
+        [items addObject:item(NSLocalizedString(@"playSettings", nil), @"slider.horizontal.3", ^(ScriptListViewController *list) { [list showPlaySettings:path]; })];
+    }
+    [items addObject:item(NSLocalizedString(@"rename", nil), @"pencil", ^(ScriptListViewController *list) { [list rename:path]; })];
+    [items addObject:item(@"Duplicate", @"plus.square.on.square", ^(ScriptListViewController *list) { [list duplicate:path]; })];
+    [items addObject:item(@"Share", @"square.and.arrow.up", ^(ScriptListViewController *list) { [list share:path]; })];
+    UIAction *remove = item(@"Delete", @"trash", ^(ScriptListViewController *list) { [list askToDelete:path]; });
+    remove.attributes = UIMenuElementAttributesDestructive;
+    UIMenu *last = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[remove]];
+    return [UIMenu menuWithTitle:@"" children:[items arrayByAddingObject:last]];
+}
+
+- (void)showError:(NSString *)message {
+    [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:message buttonString:@"OK"];
+}
+
+- (NSString *)displayName:(NSString *)path {
+    NSString *name = path.lastPathComponent;
+    return [name.pathExtension isEqualToString:@"bdl"] ? name.stringByDeletingPathExtension : name;
+}
+
+- (void)showPlaySettings:(NSString *)path {
+    UIStoryboard *storyboard = [UIStoryboard storyboardWithName:@"SettingPages" bundle:nil];
+    PlaySettingsNavigationController *settings = [storyboard instantiateViewControllerWithIdentifier:@"PlaySettingsNavigationController"];
+    [settings setPath:path.stringByStandardizingPath];
+    [self presentViewController:settings animated:YES completion:nil];
+}
+
+- (void)rename:(NSString *)path {
+    NSString *extension = path.pathExtension;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"rename", nil) message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = extension.length ? path.lastPathComponent.stringByDeletingPathExtension : path.lastPathComponent;
+        field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    UITextField *field = alert.textFields.firstObject;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"rename", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *name = [field.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        name = [name stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
+        if (extension.length && [name.pathExtension isEqualToString:extension]) name = name.stringByDeletingPathExtension;
+        if (name.length == 0 || [name hasPrefix:@"."]) { [self showError:@"Please enter a name."]; return; }
+        NSString *target = [path.stringByDeletingLastPathComponent stringByAppendingPathComponent:extension.length ? [name stringByAppendingPathExtension:extension] : name];
+        if ([target isEqualToString:path.stringByStandardizingPath] || [target isEqualToString:path]) return;
+        if ([[NSFileManager defaultManager] fileExistsAtPath:target]) { [self showError:@"Something with that name already exists."]; return; }
+        NSError *error = nil;
+        if (![[NSFileManager defaultManager] moveItemAtPath:path toPath:target error:&error]) { [self showError:error.localizedDescription]; return; }
+        [self movePlaySettingsFrom:path to:target];
+        [self refreshTable];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+// Repeat settings are stored by path, in the app and in the panel.
+- (void)movePlaySettingsFrom:(NSString *)source to:(NSString *)target {
+    NSMutableDictionary *config = [NSMutableDictionary dictionaryWithContentsOfFile:SCRIPT_PLAY_CONFIG_PATH];
+    if (!config) return;
+    NSString *from = source.stringByStandardizingPath, *to = target.stringByStandardizingPath;
+    for (NSString *key in @[@"individual_configs", @"panel_options"]) {
+        if (![config[key] isKindOfClass:[NSDictionary class]]) continue;
+        NSMutableDictionary *moved = [NSMutableDictionary dictionary];
+        [config[key] enumerateKeysAndObjectsUsingBlock:^(NSString *path, id value, BOOL *stop) {
+            NSString *plain = path.stringByStandardizingPath;
+            BOOL inside = [plain isEqualToString:from] || [plain hasPrefix:[from stringByAppendingString:@"/"]];
+            moved[inside ? [to stringByAppendingString:[plain substringFromIndex:from.length]] : path] = value;
+        }];
+        config[key] = moved;
+    }
+    [config writeToFile:SCRIPT_PLAY_CONFIG_PATH atomically:YES];
+}
+
+- (void)duplicate:(NSString *)path {
+    NSString *folder = path.stringByDeletingLastPathComponent, *extension = path.pathExtension;
+    NSString *base = extension.length ? path.lastPathComponent.stringByDeletingPathExtension : path.lastPathComponent, *target;
+    NSInteger number = 2;
+    do {
+        NSString *name = [NSString stringWithFormat:@"%@ %ld", base, (long)number++];
+        target = [folder stringByAppendingPathComponent:extension.length ? [name stringByAppendingPathExtension:extension] : name];
+    } while ([[NSFileManager defaultManager] fileExistsAtPath:target]);
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager] copyItemAtPath:path toPath:target error:&error]) [self showError:error.localizedDescription];
+    [self refreshTable];
+}
+
+- (void)share:(NSString *)path {
+    NSURL *url = [NSURL fileURLWithPath:path];
+    BOOL isFolder = NO;
+    [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isFolder];
+    if (isFolder) {
+        // Scripts are folders, so they travel as a zip.
+        __block NSURL *zip = nil;
+        __block NSError *copyError = nil;
+        NSError *error = nil;
+        [[[NSFileCoordinator alloc] init] coordinateReadingItemAtURL:url options:NSFileCoordinatorReadingForUploading error:&error byAccessor:^(NSURL *temporary) {
+            NSURL *target = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[[self displayName:path] stringByAppendingString:@".zip"]]];
+            [[NSFileManager defaultManager] removeItemAtURL:target error:nil];
+            if ([[NSFileManager defaultManager] copyItemAtURL:temporary toURL:target error:&copyError]) zip = target;
+        }];
+        if (!zip) { [self showError:(error ?: copyError).localizedDescription ?: @"Unable to prepare this for sharing."]; return; }
+        url = zip;
+    }
+    UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+    NSUInteger row = [scriptList indexOfObject:path];
+    UITableViewCell *cell = row == NSNotFound ? nil : [self._scriptListTableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]];
+    sheet.popoverPresentationController.sourceView = cell ?: self.view;
+    sheet.popoverPresentationController.sourceRect = (cell ?: self.view).bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)askToDelete:(NSString *)path {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"Delete \u201c%@\u201d?", [self displayName:path]]
+        message:@"This cannot be undone." preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        NSError *error = nil;
+        if (![[NSFileManager defaultManager] removeItemAtPath:path error:&error]) [self showError:error.localizedDescription];
+        [self refreshTable];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)refreshTable {
@@ -248,6 +429,10 @@
     }
     cell.parentViewController = self;
     [cell setPropertyWithPath:scriptList[indexPath.row]];
+    [self showStatusInCell:cell path:scriptList[indexPath.row]];
+    cell.moreButton.menu = [self menuForPath:scriptList[indexPath.row]];
+    __weak typeof(self) weakSelf = self;
+    cell.changed = ^{ [weakSelf updateStatus]; };
     return cell;
 }
 
@@ -313,43 +498,7 @@
 
 // Override to support editing the table view.
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (editingStyle == UITableViewCellEditingStyleDelete) {
-        //add code here for when you hit delete
-        NSLog(@"delete button clicked for index path: %@", indexPath);
-        // delete files in NSFileManager
-        
-        UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Alert"
-                                       message:@"Are you sure you want to remove this file (folder)?"
-                                       preferredStyle:UIAlertControllerStyleAlert];
-         
-        UIAlertAction* ok = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault
-           handler:^(UIAlertAction * action) {NSError *err = nil;
-            [[NSFileManager defaultManager] removeItemAtPath:self->scriptList[indexPath.row] error:&err];
-
-            if (err)
-            {
-                NSLog(@"Error while removing file. Error: %@", err);
-                UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Error"
-                                               message:[NSString stringWithFormat:@"Error while deleting this file. Error message: %@", err]
-                                               preferredStyle:UIAlertControllerStyleAlert];
-                 
-                UIAlertAction* defaultAction = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault
-                   handler:^(UIAlertAction * action) {}];
-                 
-                [alert addAction:defaultAction];
-                [self presentViewController:alert animated:YES completion:nil];
-            }
-            // delete element in our script list array
-            [self->scriptList removeObjectAtIndex:indexPath.row];
-            // reload table view
-            [self._scriptListTableView reloadData];}];
-        UIAlertAction* cancel = [UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleDefault
-           handler:nil];
-        
-        [alert addAction:cancel];
-        [alert addAction:ok];
-        [self presentViewController:alert animated:YES completion:nil];
-    }
+    if (editingStyle == UITableViewCellEditingStyleDelete) [self askToDelete:scriptList[indexPath.row]];
 }
 
 /*

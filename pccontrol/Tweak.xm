@@ -182,8 +182,7 @@ static void runConfiguredTriggerAction(NSString *action, NSString *scriptPath)
     {
         if (isRecordingStart())
         {
-            stopRecording();
-            showAlertBox(@"ZXTouch", @"Recording stopped and saved.", 1);
+            stopRecordingAndAskForName(nil);
         }
         else
         {
@@ -225,9 +224,7 @@ static void runConfiguredTriggerAction(NSString *action, NSString *scriptPath)
     }
     if (isRecordingStart())
     {
-        stopRecording();
-        showAlertBox(@"ZXTouch", @"Recording stopped and saved.", 1);
-        [popupWindow show];
+        stopRecordingAndAskForName(^{ [popupWindow show]; });
         return;
     }
     showOrHidePopup();

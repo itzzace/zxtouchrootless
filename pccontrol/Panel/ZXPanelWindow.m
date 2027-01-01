@@ -8,7 +8,7 @@
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAll; }
 @end
 
-static CGFloat angleForOrientation(UIInterfaceOrientation orientation)
+CGFloat ZXPanelAngleForOrientation(UIInterfaceOrientation orientation)
 {
     switch (orientation) {
         case UIInterfaceOrientationPortraitUpsideDown: return M_PI;
@@ -73,11 +73,11 @@ static CGFloat angleForOrientation(UIInterfaceOrientation orientation)
     CGSize app = sideways ? CGSizeMake(fixed.height, fixed.width) : fixed;
     if (size) *size = app;
     CGAffineTransform move = CGAffineTransformMakeTranslation(fixed.width / 2, fixed.height / 2);
-    move = CGAffineTransformRotate(move, angleForOrientation(orientation));
+    move = CGAffineTransformRotate(move, ZXPanelAngleForOrientation(orientation));
     return CGAffineTransformTranslate(move, -app.width / 2, -app.height / 2);
 }
 
-static CGFloat angleBetween(id<UICoordinateSpace> from, id<UICoordinateSpace> to)
+CGFloat ZXPanelAngleBetween(id<UICoordinateSpace> from, id<UICoordinateSpace> to)
 {
     CGPoint origin = [from convertPoint:CGPointZero toCoordinateSpace:to];
     CGPoint along = [from convertPoint:CGPointMake(100, 0) toCoordinateSpace:to];
@@ -102,8 +102,8 @@ static CGFloat angleBetween(id<UICoordinateSpace> from, id<UICoordinateSpace> to
 
     id<UICoordinateSpace> parent = _window.windowScene.coordinateSpace ?: _window.screen.coordinateSpace;
     CGPoint inParent = [self.fixedSpace convertPoint:CGPointApplyAffineTransform(center, toFixed) toCoordinateSpace:parent];
-    CGFloat wanted = angleForOrientation(orientation);
-    BOOL swapped = fabs(sin(wanted - angleBetween(parent, self.fixedSpace))) > 0.5;
+    CGFloat wanted = ZXPanelAngleForOrientation(orientation);
+    BOOL swapped = fabs(sin(wanted - ZXPanelAngleBetween(parent, self.fixedSpace))) > 0.5;
     CGSize outer = swapped ? CGSizeMake(size.height, size.width) : size;
     CGRect frame = CGRectMake(round(inParent.x - outer.width / 2), round(inParent.y - outer.height / 2), outer.width, outer.height);
 
@@ -111,7 +111,7 @@ static CGFloat angleBetween(id<UICoordinateSpace> from, id<UICoordinateSpace> to
         if (!CGRectEqualToRect(_window.frame, frame)) _window.frame = frame;
         UIView *root = _window.rootViewController.view;
         [_window layoutIfNeeded];
-        CGFloat turn = wanted - angleBetween(root, self.fixedSpace);
+        CGFloat turn = wanted - ZXPanelAngleBetween(root, self.fixedSpace);
         _panel.transform = CGAffineTransformIdentity;
         _panel.bounds = CGRectMake(0, 0, size.width, size.height);
         _panel.center = CGPointMake(CGRectGetMidX(root.bounds), CGRectGetMidY(root.bounds));

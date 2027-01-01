@@ -10,6 +10,7 @@
 CFRunLoopRef recordRunLoop = NULL;
 static Boolean isRecording = false;
 static CFAbsoluteTime recordingStartedAt = 0;
+static NSString *recordingBundlePath = nil;
 extern NSString *documentPath;
 static NSFileHandle *scriptRecordingFileHandle = NULL;
 static IOHIDEventSystemClientRef ioHIDEventSystemForRecording = NULL;
@@ -48,10 +49,14 @@ void startRecording(CFWriteStreamRef requestClient, NSError **error)
     NSDateFormatter *outputFormatter = [[NSDateFormatter alloc] init];
     [outputFormatter setDateFormat:@"yyMMddHHmmss"];
     NSString *currentDateTime = [outputFormatter stringFromDate:now];
+    [outputFormatter setLocale:[NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]];
+    [outputFormatter setDateFormat:@"yyyy-MM-dd HH.mm.ss"];
+    NSString *recordingName = [@"Recording " stringByAppendingString:[outputFormatter stringFromDate:now]];
 
     
     // generate the script directory
-    NSString *scriptDirectory = [NSString stringWithFormat:@"%@/" RECORDING_FILE_FOLDER_NAME "/%@.bdl", getScriptsFolder(), currentDateTime];
+    NSString *scriptDirectory = [NSString stringWithFormat:@"%@/" RECORDING_FILE_FOLDER_NAME "/%@.bdl", getScriptsFolder(), recordingName];
+    recordingBundlePath = scriptDirectory;
     [[NSFileManager defaultManager] createDirectoryAtPath:scriptDirectory withIntermediateDirectories:YES attributes:nil error:&err];
     
     if (err)
@@ -304,4 +309,31 @@ Boolean isRecordingStart()
 CFAbsoluteTime recordingStartTime()
 {
     return recordingStartedAt;
+}
+
+void stopRecordingAndAskForName(void (^done)(void))
+{
+    NSString *path = recordingBundlePath;
+    stopRecording();
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSString *current = [path.lastPathComponent stringByDeletingPathExtension] ?: @"";
+        NSString *name = promptForText(@"Recording saved", @"Give it a name, or cancel to keep this one.", @"Name", current);
+        name = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        name = [[name stringByReplacingOccurrencesOfString:@"/" withString:@"-"] stringByReplacingOccurrencesOfString:@":" withString:@"-"];
+        while ([name hasPrefix:@"."]) name = [name substringFromIndex:1];
+        if ([name.pathExtension isEqualToString:@"bdl"]) name = [name stringByDeletingPathExtension];
+        if (path && name.length > 0 && name.length <= 100 && ![name isEqualToString:current])
+        {
+            // Never replace a recording that already has the name.
+            NSFileManager *files = [NSFileManager defaultManager];
+            NSString *folder = [path stringByDeletingLastPathComponent];
+            NSString *target = [folder stringByAppendingPathComponent:[name stringByAppendingString:@".bdl"]];
+            for (int number = 2; [files fileExistsAtPath:target]; number++)
+                target = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ %d.bdl", name, number]];
+            NSError *error = nil;
+            if (![files moveItemAtPath:path toPath:target error:&error])
+                showAlertBox(@"Error", [NSString stringWithFormat:@"The recording was saved as %@, but could not be renamed: %@", current, error.localizedDescription], 999);
+        }
+        if (done) done();
+    });
 }

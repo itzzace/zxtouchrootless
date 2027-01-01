@@ -14,9 +14,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (weak, nonatomic) IBOutlet UIButton *playButton;
 @property (strong, nonatomic) IBOutlet UIImageView *iconImage;
 @property (weak, nonatomic) UIViewController* parentViewController;
+@property (weak, nonatomic) UIButton *moreButton;
+// Called after a play or stop tap, so the list can update right away.
+@property (copy, nonatomic) void (^changed)(void);
 
 - (void) setTitle:(NSString*)title;
 - (void) setPropertyWithPath:(NSString*)path;
+// detail is a second line under the name. nil when nothing is running here.
+- (void) setRunning:(BOOL)running detail:(nullable NSString *)detail;
 
 @end
 

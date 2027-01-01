@@ -16,21 +16,10 @@
 @implementation AdderPopOverViewController
 {
     NSString *currentFolder;
-    ScriptListViewController *upperLevel;
+    // Presents everything: this only holds the actions behind the + menu.
+    __weak ScriptListViewController *upperLevel;
 }
 
-
-- (UIModalPresentationStyle) adaptivePresentationStyleForPresentationController: (UIPresentationController * ) controller {
-    return UIModalPresentationNone;
-}
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    // The red accent would make these look like delete buttons.
-    self.view.tintColor = [UIColor labelColor];
-    self.preferredContentSize = CGSizeMake(300, 200);
-    // Do any additional setup after loading the view from its nib.
-}
 
 - (void)setFolder:(NSString*)path {
     currentFolder = [path stringByStandardizingPath];
@@ -40,18 +29,18 @@
     upperLevel = vc;
 }
 
-- (IBAction)createScriptButtonClick:(id)sender {
+- (void)createScriptButtonClick:(id)sender {
     if (!self->currentFolder)
     {
-        [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createScriptPathNotSet", nil) buttonString:@"OK"];
+        [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createScriptPathNotSet", nil) buttonString:@"OK"];
         return;
     }
     
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Script Name"
-                                                                    message:@"Please enter the script name"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"newScript", nil)
+                                                                    message:nil
                                                              preferredStyle:UIAlertControllerStyleAlert];
 
-    UIAlertAction *submit = [UIAlertAction actionWithTitle:@"Submit" style:UIAlertActionStyleDefault
+    UIAlertAction *submit = [UIAlertAction actionWithTitle:@"Create" style:UIAlertActionStyleDefault
                                                    handler:^(UIAlertAction * action) {
                                                        if (alert.textFields.count > 0) {
                                                            UITextField *textField = [alert.textFields firstObject];
@@ -61,17 +50,17 @@
                                                                BOOL isDir;
                                                                NSError *err = nil;
                                                                NSFileManager *fileManager= [NSFileManager defaultManager];
-                                                               NSString* folderToAddPath = [self->currentFolder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.bdl", textField.text]];
+                                                               NSString* folderToAddPath = [self->currentFolder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.bdl", [textField.text stringByReplacingOccurrencesOfString:@"/" withString:@"-"]]];
                                                                if([fileManager fileExistsAtPath:folderToAddPath isDirectory:&isDir] && isDir)
                                                                {
-                                                                   [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createScriptAlreadyExists", nil) buttonString:@"OK"];
+                                                                   [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createScriptAlreadyExists", nil) buttonString:@"OK"];
                                                                }
                                                                else
                                                                {
                                                                    [fileManager createDirectoryAtPath:folderToAddPath withIntermediateDirectories:YES attributes:nil error:&err];
                                                                    if (err)
                                                                    {
-                                                                       [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"%@%@", NSLocalizedString(@"createScriptFailed", nil), err] buttonString:@"OK"];
+                                                                       [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"%@%@", NSLocalizedString(@"createScriptFailed", nil), err] buttonString:@"OK"];
                                                                    }
                                                                    
                                                                    // add plist file
@@ -88,7 +77,7 @@
                                                                    [initContent writeToFile:[folderToAddPath stringByAppendingPathComponent:@"main.py"] atomically:YES encoding:NSUTF8StringEncoding error:&err];
                                                                    if (err)
                                                                    {
-                                                                       [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"%@%@", NSLocalizedString(@"createScriptFailed", nil), err] buttonString:@"OK"];
+                                                                       [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"%@%@", NSLocalizedString(@"createScriptFailed", nil), err] buttonString:@"OK"];
                                                                    }
                                                                    dispatch_async(dispatch_get_main_queue(), ^{
                                                                        [self->upperLevel refreshTable];
@@ -98,7 +87,7 @@
                                                            }
                                                            else
                                                            {
-                                                               [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createScriptEmptyName", nil) buttonString:@"OK"];
+                                                               [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createScriptEmptyName", nil) buttonString:@"OK"];
                                                            }
                                                        }
                                                    }];
@@ -109,26 +98,26 @@
     [alert addAction:submit];
 
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        //textField.placeholder = @""; // if needs
+        textField.placeholder = @"Name";
     }];
 
-    [self presentViewController:alert animated:YES completion:nil];
+    [self->upperLevel presentViewController:alert animated:YES completion:nil];
     
     
 }
 
-- (IBAction)createFolderButtonClick:(id)sender {
+- (void)createFolderButtonClick:(id)sender {
     if (!self->currentFolder)
     {
-        [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderPathNotSet", nil) buttonString:@"OK"];
+        [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderPathNotSet", nil) buttonString:@"OK"];
         return;
     }
     
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Folder Name"
-                                                                    message:@"Please enter the folder name"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"newFolder", nil)
+                                                                    message:nil
                                                              preferredStyle:UIAlertControllerStyleAlert];
 
-    UIAlertAction *submit = [UIAlertAction actionWithTitle:@"Submit" style:UIAlertActionStyleDefault
+    UIAlertAction *submit = [UIAlertAction actionWithTitle:@"Create" style:UIAlertActionStyleDefault
                                                    handler:^(UIAlertAction * action) {
                                                        if (alert.textFields.count > 0) {
                                                            UITextField *textField = [alert.textFields firstObject];
@@ -139,17 +128,17 @@
                                                                BOOL isDir;
                                                                NSError *err = nil;
                                                                NSFileManager *fileManager= [NSFileManager defaultManager];
-                                                               NSString* folderToAddPath = [self->currentFolder stringByAppendingPathComponent:textField.text];
+                                                               NSString* folderToAddPath = [self->currentFolder stringByAppendingPathComponent:[textField.text stringByReplacingOccurrencesOfString:@"/" withString:@"-"]];
                                                                if([fileManager fileExistsAtPath:folderToAddPath isDirectory:&isDir] && isDir)
                                                                {
-                                                                   [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderAlreadyExists", nil) buttonString:@"OK"];
+                                                                   [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderAlreadyExists", nil) buttonString:@"OK"];
                                                                }
                                                                else
                                                                {
                                                                    [fileManager createDirectoryAtPath:folderToAddPath withIntermediateDirectories:YES attributes:nil error:&err];
                                                                    if (err)
                                                                    {
-                                                                       [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"%@%@", NSLocalizedString(@"createFolderFailed", nil), err] buttonString:@"OK"];
+                                                                       [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"%@%@", NSLocalizedString(@"createFolderFailed", nil), err] buttonString:@"OK"];
                                                                    }
                                                                    dispatch_async(dispatch_get_main_queue(), ^{
                                                                        [self->upperLevel refreshTable];
@@ -159,7 +148,7 @@
                                                            }
                                                            else
                                                            {
-                                                               [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderEmptyName", nil) buttonString:@"OK"];
+                                                               [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderEmptyName", nil) buttonString:@"OK"];
                                                            }
                                                        }
                                                    }];
@@ -170,10 +159,10 @@
     [alert addAction:submit];
 
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        //textField.placeholder = @""; // if needs
+        textField.placeholder = @"Name";
     }];
 
-    [self presentViewController:alert animated:YES completion:nil];
+    [self->upperLevel presentViewController:alert animated:YES completion:nil];
 }
 
 - (NSString *)availableDestinationPathForFileName:(NSString *)fileName {
@@ -202,35 +191,35 @@
 - (void)finishImportWithError:(NSError *)err destination:(NSString *)destinationPath {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (err) {
-            [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"Import failed: %@", err.localizedDescription] buttonString:@"OK"];
+            [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:[NSString stringWithFormat:@"Import failed: %@", err.localizedDescription] buttonString:@"OK"];
             return;
         }
 
         [self->upperLevel refreshTable];
-        [Util showAlertBoxWithOneOption:self title:@"Imported" message:[NSString stringWithFormat:@"%@ was added.", [destinationPath lastPathComponent]] buttonString:@"OK"];
+        [Util showAlertBoxWithOneOption:self->upperLevel title:@"Imported" message:[NSString stringWithFormat:@"Added %@.", [destinationPath.pathExtension isEqualToString:@"bdl"] ? destinationPath.lastPathComponent.stringByDeletingPathExtension : destinationPath.lastPathComponent] buttonString:@"OK"];
     });
 }
 
-- (IBAction)importFileButtonClick:(id)sender {
+- (void)importFileButtonClick:(id)sender {
     if (!self->currentFolder) {
-        [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderPathNotSet", nil) buttonString:@"OK"];
+        [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderPathNotSet", nil) buttonString:@"OK"];
         return;
     }
 
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[(NSString *)kUTTypeItem] inMode:UIDocumentPickerModeImport];
     picker.delegate = self;
     picker.modalPresentationStyle = UIModalPresentationFormSheet;
-    [self presentViewController:picker animated:YES completion:nil];
+    [self->upperLevel presentViewController:picker animated:YES completion:nil];
 }
 
-- (IBAction)importImageButtonClick:(id)sender {
+- (void)importImageButtonClick:(id)sender {
     if (!self->currentFolder) {
-        [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderPathNotSet", nil) buttonString:@"OK"];
+        [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:NSLocalizedString(@"createFolderPathNotSet", nil) buttonString:@"OK"];
         return;
     }
 
     if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) {
-        [Util showAlertBoxWithOneOption:self title:NSLocalizedString(@"error", nil) message:@"Photo Library is not available." buttonString:@"OK"];
+        [Util showAlertBoxWithOneOption:self->upperLevel title:NSLocalizedString(@"error", nil) message:@"Photo Library is not available." buttonString:@"OK"];
         return;
     }
 
@@ -239,7 +228,38 @@
     picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
     picker.mediaTypes = @[(NSString *)kUTTypeImage];
     picker.modalPresentationStyle = UIModalPresentationFormSheet;
-    [self presentViewController:picker animated:YES completion:nil];
+    [self->upperLevel presentViewController:picker animated:YES completion:nil];
+}
+
+// Adds the scripts, and folders with scripts in them, from a shared zip.
+- (BOOL)importScriptsFromZip:(NSURL *)zip added:(NSArray<NSString *> **)added error:(NSError **)error {
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+    if (![ZXUnzip unzip:zip into:folder error:error]) {
+        [files removeItemAtPath:folder error:nil];
+        return NO;
+    }
+    NSMutableArray *results = [NSMutableArray array];
+    BOOL worked = YES;
+    if ([files fileExistsAtPath:[folder stringByAppendingPathComponent:@"info.plist"]]) {
+        // Someone zipped what is inside the script instead of the script itself.
+        NSString *target = [self availableDestinationPathForFileName:[zip.lastPathComponent.stringByDeletingPathExtension stringByAppendingPathExtension:@"bdl"]];
+        worked = [files moveItemAtPath:folder toPath:target error:error];
+        if (worked) [results addObject:target];
+    } else {
+        for (NSString *name in [files contentsOfDirectoryAtPath:folder error:nil]) {
+            NSString *path = [folder stringByAppendingPathComponent:name];
+            BOOL hasScript = [name.pathExtension isEqualToString:@"bdl"];
+            if (!hasScript) for (NSString *inside in [files enumeratorAtPath:path]) if ([inside.pathExtension isEqualToString:@"bdl"]) { hasScript = YES; break; }
+            if (!hasScript) continue;
+            NSString *target = [self availableDestinationPathForFileName:name];
+            if (![files moveItemAtPath:path toPath:target error:error]) { worked = NO; break; }
+            [results addObject:target];
+        }
+    }
+    [files removeItemAtPath:folder error:nil];
+    *added = results;
+    return worked;
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
@@ -249,6 +269,17 @@
     }
 
     BOOL didAccess = [url startAccessingSecurityScopedResource];
+    if ([url.pathExtension.lowercaseString isEqualToString:@"zip"]) {
+        NSArray<NSString *> *added = nil;
+        NSError *zipError = nil;
+        BOOL opened = [self importScriptsFromZip:url added:&added error:&zipError];
+        // A zip without scripts in it is imported as a plain file, below.
+        if (!opened || added.count > 0) {
+            if (didAccess) [url stopAccessingSecurityScopedResource];
+            [self finishImportWithError:zipError destination:added.count == 1 ? added.firstObject : [NSString stringWithFormat:@"%lu scripts", (unsigned long)added.count]];
+            return;
+        }
+    }
     NSString *destinationPath = [self availableDestinationPathForFileName:url.lastPathComponent];
     NSError *err = nil;
     [[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:destinationPath] error:&err];

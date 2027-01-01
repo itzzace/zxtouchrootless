@@ -45,7 +45,10 @@ int playScript(UInt8* path, NSError **error)
         // App-launched scripts only use per-script settings written by the app.
         // Floating panel settings are handled separately so they do not leak.
         NSDictionary *individualConfigs = config[@"individual_configs"];
-        NSDictionary *scriptInfo = [individualConfigs valueForKey:[NSString stringWithFormat:@"%s", path]];
+        // The app saves settings under the tidied path, but callers may send one
+        // with a doubled or trailing slash.
+        NSString *scriptPath = [NSString stringWithUTF8String:(const char *)path] ?: @"";
+        NSDictionary *scriptInfo = individualConfigs[[scriptPath stringByStandardizingPath]] ?: individualConfigs[scriptPath];
 
         if (scriptInfo)
         {
@@ -95,6 +98,16 @@ BOOL isScriptPlaying()
 NSString *currentScriptPath()
 {
     return [scriptPlayer getCurrentBundlePath];
+}
+
+int currentScriptTotalRuns()
+{
+    return MAX([scriptPlayer getTotalRuns], 1);
+}
+
+int currentScriptRun()
+{
+    return MIN([scriptPlayer getCompletedRuns] + 1, currentScriptTotalRuns());
 }
 
 void playHasStoppedCallBack()

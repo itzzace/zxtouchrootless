@@ -110,6 +110,8 @@ Double-click volume down to open or close the panel.
 - Tap ••• next to a script to choose how many times it runs, how long it waits between runs and, for recordings, how fast it plays
 - The button at the top records, saves the recording, or stops the script that is running
 - Drag the top of the panel to move it
+- Pick takes a picture of the screen to read from. Tap a spot to copy its coordinates or color, or drag a box to copy the area or save it as an image. Saving also copies the `image_match()` line that uses it. Images go into the `images` folder next to your scripts
+- When you save a recording, ZXTouch asks what to call it
 - Settings, then Theme, sets light, dark, or the same as the device for both the app and the panel
 
 ### Scripts and examples
@@ -117,6 +119,12 @@ Double-click volume down to open or close the panel.
 Example scripts install with the `.deb` under `/var/mobile/Library/ZXTouch/scripts/examples/`.
 
 The app keeps a script registry at `/var/mobile/Library/ZXTouch/config/tweak/script_registry.plist`, which it uses for script metadata, icons, README previews, and trigger script selection.
+
+### In the app
+
+- The script that is running shows a stop button and, when it repeats, which run it is on
+- Tap ••• next to a script to rename, duplicate, share, or delete it, or to change its play settings. Scripts are shared as a zip, which Import File under + opens again
+- Open a script's Python file and tap the play button to save and run it. What it prints, and any error, appears under the code
 
 ### Recording editor
 

@@ -187,7 +187,8 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
     UIView *_grabber, *_divider;
     UIImageView *_logoView;
     UILabel *_title, *_status, *_section;
-    ZXPanelButton *_action, *_close, *_back;
+    ZXPanelButton *_action, *_close, *_back, *_pick;
+    NSInteger _run, _total;
     UIScrollView *_scroll;
     ZXPanelScreen _screen;
     ZXPanelState _state;
@@ -257,6 +258,11 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
     _back.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     _back.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self addSubview:_back];
+    _pick = [ZXPanelButton buttonWithAction:^{ [weakSelf.delegate panelPickFromScreen]; }];
+    [_pick setTitle:@"Pick" symbol:@"viewfinder" size:13 color:panelAccent() iconColor:nil];
+    _pick.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    _pick.accessibilityLabel = @"Pick a point, color or image from the screen";
+    [self addSubview:_pick];
     _scroll = [[UIScrollView alloc] init];
     _scroll.alwaysBounceVertical = NO;
     _scroll.delaysContentTouches = NO;
@@ -284,8 +290,10 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
 
 #pragma mark State
 
-- (void)setState:(ZXPanelState)state runningPath:(NSString *)path elapsed:(NSTimeInterval)elapsed
+- (void)setState:(ZXPanelState)state runningPath:(NSString *)path run:(NSInteger)run total:(NSInteger)total elapsed:(NSTimeInterval)elapsed
 {
+    _run = run;
+    _total = total;
     BOOL changed = _state != state;
     _state = state;
     _runningPath = [path copy];
@@ -299,7 +307,7 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
 {
     if (_state == ZXPanelStateRunning) {
         _title.text = [_runningPath.lastPathComponent stringByDeletingPathExtension] ?: @"Script";
-        _status.text = @"Running";
+        _status.text = _total > 1 ? [NSString stringWithFormat:@"Run %ld of %ld", (long)_run, (long)_total] : @"Running";
         _status.textColor = panelGreen();
         [_action setTitle:@"Stop" symbol:@"stop.fill" size:12 color:UIColor.whiteColor iconColor:nil];
     } else if (_state == ZXPanelStateRecording) {
@@ -343,16 +351,6 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
     [self showList];
 }
 
-- (void)reloadList
-{
-    if (_screen != ZXPanelScreenList) return;
-    CGPoint offset = _scroll.contentOffset;
-    [self showList];
-    [self layoutIfNeeded];
-    offset.y = MAX(0, MIN(offset.y, _scroll.contentSize.height - _scroll.bounds.size.height));
-    _scroll.contentOffset = offset;
-}
-
 - (void)goBack
 {
     if (_screen == ZXPanelScreenKeypad) { [self showOptions]; return; }
@@ -370,6 +368,7 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
     _scroll.contentOffset = CGPointZero;
     _section.hidden = title != nil;
     _back.hidden = title == nil;
+    _pick.hidden = screen != ZXPanelScreenList;
     [_back setTitle:title symbol:@"chevron.left" size:13 color:panelAccent() iconColor:nil];
     _back.accessibilityLabel = title ? [NSString stringWithFormat:@"Back from %@", title] : nil;
 }
@@ -618,7 +617,8 @@ typedef NS_ENUM(NSInteger, ZXPanelField) { ZXPanelFieldRuns, ZXPanelFieldSpeed, 
     _divider.frame = wide ? CGRectMake(column, 18, 1, h - 18) : CGRectMake(0, 68, w, 1);
 
     _section.frame = CGRectMake(left + 16, top, w - left - 32, 36);
-    _back.frame = CGRectMake(left + 14, top, w - left - 28, 36);
+    _pick.frame = CGRectMake(w - 82, top - 2, 76, 40);
+    _back.frame = CGRectMake(left + 14, top, w - left - 28 - (_pick.hidden ? 0 : 74), 36);
     _scroll.frame = CGRectMake(left, top + 36, w - left, h - top - 36);
 
     if (_screen == ZXPanelScreenList) {

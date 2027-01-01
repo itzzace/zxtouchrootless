@@ -15,11 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (weak, nonatomic) IBOutlet UIButton *moreButton;
 
-- (IBAction)addButtonClick:(id)sender;
 - (IBAction)logButtonClick:(id)sender;
 - (void) setFolder:(NSString*)folder;
 - (void)refreshTable;
-- (IBAction)moreButtonClicked:(id)sender;
 
 
 @end

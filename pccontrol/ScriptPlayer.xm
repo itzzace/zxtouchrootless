@@ -189,6 +189,7 @@ static NSString *ZXPythonModulePath(void)
     pid_t pythonProcessGroup;
     Boolean switchAppBeforePlaying;
     int _completedRuns;
+    int _totalRuns;
 }
 
 - (BOOL)isPlaying {
@@ -197,6 +198,10 @@ static NSString *ZXPythonModulePath(void)
 
 - (int)getCompletedRuns {
     return _completedRuns;
+}
+
+- (int)getTotalRuns {
+    return _totalRuns;
 }
 
 - (NSString*)getCurrentBundlePath {
@@ -223,6 +228,7 @@ static NSString *ZXPythonModulePath(void)
         return;
     }
     repeatTime = rt;
+    _totalRuns = rt + 1;
 }
 
 - (void)setInterval:(float)intv {

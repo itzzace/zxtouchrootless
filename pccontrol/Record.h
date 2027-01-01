@@ -21,5 +21,7 @@ void stopRecording();
 static void recordIOHIDEventCallback(void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event);
 Boolean isRecordingStart();
 CFAbsoluteTime recordingStartTime();
+// Stops, saves, and then asks what to call the recording. Returns right away.
+void stopRecordingAndAskForName(void (^done)(void));
 
 #endif

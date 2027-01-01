@@ -175,3 +175,11 @@ void showAlertBox(NSString* title, NSString* content, int dismissTime)
             });
     });
 }
+
+NSString *promptForText(NSString *title, NSString *message, NSString *placeholder, NSString *defaultValue)
+{
+    NSError *error = nil;
+    NSString *data = [@[title, message, placeholder, defaultValue] componentsJoinedByString:@";;"];
+    NSString *answer = promptInputFromRawData((UInt8 *)[data UTF8String], &error);
+    return error ? nil : answer;
+}

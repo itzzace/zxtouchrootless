@@ -10,6 +10,9 @@ void playFromPythonFile(NSString* filePath, NSString* foregroundApp, NSError **e
 void stopScriptPlaying(NSError **error);
 BOOL isScriptPlaying();
 NSString *currentScriptPath();
+// Counts from 1, so the first run of three is 1 of 3.
+int currentScriptRun();
+int currentScriptTotalRuns();
 void playHasStoppedCallBack();
 void initScriptPlayer();
 

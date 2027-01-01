@@ -62,6 +62,12 @@ NSString *getDeviceInfoFromRawData(UInt8* eventData, NSError **error)
         if (bundleIdentifier.length == 0) bundleIdentifier = @"com.apple.springboard";
         return [NSString stringWithFormat:@"%@;;%d;;%d", bundleIdentifier, isScriptPlaying(), isRecordingStart()];
     }
+    else if (task == DEVICE_INFO_TASK_GET_SCRIPT_STATUS)
+    {
+        BOOL playing = isScriptPlaying();
+        return [NSString stringWithFormat:@"%d;;%@;;%d;;%d", isRecordingStart() ? 2 : (playing ? 1 : 0),
+                playing ? currentScriptPath() : @"", playing ? currentScriptRun() : 0, playing ? currentScriptTotalRuns() : 0];
+    }
     else
     {
         *error = [NSError errorWithDomain:@"com.zjx.zxtouchsp" code:999 userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"-1;;Unknown device info task type. The task you provide: %d\r\n", task]}];

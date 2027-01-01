@@ -248,6 +248,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     UINib *entryCellNib = [UINib nibWithNibName:@"TableViewCellWithEntry" bundle:nil];
     [_tableView registerNib:entryCellNib forCellReuseIdentifier:@"EntryCell"];
     
+    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
     _tableView.backgroundColor = [UIColor systemGroupedBackgroundColor];
     _tableView.tableFooterView = [[UIView alloc] init];
     _tableView.rowHeight = 54;

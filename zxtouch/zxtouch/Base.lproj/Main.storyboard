@@ -78,9 +78,6 @@
                                                     </constraints>
                                                     <fontDescription key="fontDescription" type="system" pointSize="25"/>
                                                     <state key="normal" title="Button" backgroundImage="gearshape"/>
-                                                    <connections>
-                                                        <action selector="moreButtonClicked:" destination="8jf-LX-yKd" eventType="touchUpInside" id="g8B-zD-85T"/>
-                                                    </connections>
                                                 </button>
                                             </subviews>
                                             <constraints>
@@ -127,9 +124,6 @@
                             </connections>
                         </barButtonItem>
                         <barButtonItem key="rightBarButtonItem" systemItem="add" id="0EW-w3-dG8">
-                            <connections>
-                                <action selector="addButtonClick:" destination="8jf-LX-yKd" id="yFU-w2-mD6"/>
-                            </connections>
                         </barButtonItem>
                     </navigationItem>
                     <simulatedToolbarMetrics key="simulatedBottomBarMetrics"/>
