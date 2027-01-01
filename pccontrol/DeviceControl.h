@@ -9,12 +9,15 @@
 // 1;;bundle id             close an app           -> 1 if it was open, 0 if not
 // 2;;bundle id             is an app open         -> 1 or 0
 // 3                        what is on the screen  -> bundle id;;locked;;screen on
-// 4;;button;;milliseconds  press a button
+// 4;;buttons;;milliseconds press a button, or several at once with commas between
 // 5                        lock
 // 6;;passcode              unlock. The passcode can be empty.
 NSString *zxDeviceControlFromRawData(UInt8 *eventData, NSError **error);
 
 BOOL zxDeviceIsLocked(void);
+
+// 0 when it is not running, -1 when there is no such app.
+pid_t zxPidOfApplication(NSString *identifier);
 
 // The app on the screen, or nil on the home screen. Can be called anywhere.
 id zxFrontApplication(void);

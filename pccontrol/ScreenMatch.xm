@@ -31,7 +31,9 @@ static NSError *imageSearchError(NSString *message) {
 }
 
 // Returns the number of hits, or -1 with an error.
-static int findImageOnScreen(NSString *path, float threshold, double reach, int limit, ZXSearchArea area,
+// A reach of 0 looks for it turned to any angle. Looks inside another picture
+// instead of on the screen when there is one.
+static int findImageOnScreen(NSString *path, NSString *picture, float threshold, double reach, int limit, ZXSearchArea area,
                              ZXImageHit *hits, float *best, NSError **error)
 {
     UIImage *file = [UIImage imageWithContentsOfFile:path];
@@ -40,9 +42,17 @@ static int findImageOnScreen(NSString *path, float threshold, double reach, int 
         *error = imageSearchError([NSString stringWithFormat:exists ? @"Not an image ZXTouch can open: %@" : @"Image not found: %@", path]);
         return -1;
     }
+    CGImageRef screen = NULL;
+    if (picture.length) {
+        screen = CGImageRetain([UIImage imageWithContentsOfFile:picture].CGImage);
+        if (!screen) {
+            *error = imageSearchError([NSString stringWithFormat:@"Unable to open the picture to look in: %@", picture]);
+            return -1;
+        }
+    }
     size_t width = 0, height = 0, imageWidth = 0, imageHeight = 0;
     uint8_t *image = zxCopyPixels(file.CGImage, &imageWidth, &imageHeight);
-    CGImageRef screen = [Screen createScreenShotCGImageRef];
+    if (!screen) screen = [Screen createScreenShotCGImageRef];
     uint8_t *pixels = screen ? zxCopyPixels(screen, &width, &height) : NULL;
     CGImageRelease(screen);
     if (!image || !pixels) {
@@ -51,8 +61,9 @@ static int findImageOnScreen(NSString *path, float threshold, double reach, int 
         *error = imageSearchError(@"Unable to capture the screen for the image search.");
         return -1;
     }
-    int count = zxFindImage(pixels, (int)width, (int)height, area, image, (int)imageWidth, (int)imageHeight,
-                            threshold, reach, limit, hits, best);
+    int count = reach > 0
+        ? zxFindImage(pixels, (int)width, (int)height, area, image, (int)imageWidth, (int)imageHeight, threshold, reach, limit, hits, best)
+        : zxFindTurnedImage(pixels, (int)width, (int)height, area, image, (int)imageWidth, (int)imageHeight, threshold, limit, hits, best);
     free(image);
     free(pixels);
     if (count == ZX_SEARCH_FLAT_IMAGE) {
@@ -66,22 +77,23 @@ static int findImageOnScreen(NSString *path, float threshold, double reach, int 
     return count;
 }
 
-// path;;other sizes (0 or 1);;threshold;;limit;;x;;y;;width;;height
+// path;;other sizes (0 or 1), or 2 for turned;;threshold;;limit;;x;;y;;width;;height[;;picture to look in]
 NSString *screenMatchesFromRawData(UInt8 *eventData, NSError **error)
 {
     NSArray<NSString *> *data = [[NSString stringWithUTF8String:(const char *)eventData] componentsSeparatedByString:@";;"];
-    if (data.count != 8) return nil;
+    if (data.count != 8 && data.count != 9) return nil;
 
     float best = 0;
     ZXImageHit hits[ZX_SEARCH_MAX_HITS];
-    int count = findImageOnScreen(data[0], data[2].floatValue, data[1].boolValue ? 1.6 : 1,
+    int count = findImageOnScreen(data[0], data.count > 8 ? data[8] : nil, data[2].floatValue,
+                                  data[1].intValue == 2 ? 0 : data[1].intValue == 1 ? 1.6 : 1,
                                   MIN(data[3].intValue, ZX_SEARCH_MAX_HITS),
                                   (ZXSearchArea){data[4].intValue, data[5].intValue, data[6].intValue, data[7].intValue},
                                   hits, &best, error);
     if (count < 0) return nil;
     NSMutableArray *found = [NSMutableArray array];
     for (int i = 0; i < count; i++) {
-        [found addObject:[NSString stringWithFormat:@"%d,,%d,,%d,,%d,,%.3f", hits[i].x, hits[i].y, hits[i].width, hits[i].height, hits[i].score]];
+        [found addObject:[NSString stringWithFormat:@"%d,,%d,,%d,,%d,,%.3f,,%.1f", hits[i].x, hits[i].y, hits[i].width, hits[i].height, hits[i].score, hits[i].angle]];
     }
     return [found componentsJoinedByString:@";;"];
 }
@@ -94,7 +106,7 @@ NSString *screenMatchesFromRawData(UInt8 *eventData, NSError **error)
     double reach = MIN(pow(1 / sr, MAX(0, MIN(mtt, 8))), 4);
     float best = 0;
     ZXImageHit hit;
-    int count = findImageOnScreen(templatePath, av, reach, 1, (ZXSearchArea){0, 0, 0, 0}, &hit, &best, err);
+    int count = findImageOnScreen(templatePath, nil, av, reach, 1, (ZXSearchArea){0, 0, 0, 0}, &hit, &best, err);
     if (count < 0) return CGRectZero;
     if (count == 0) {
         *err = imageSearchError([NSString stringWithFormat:@"image_match: no match found (best score: %.3f, required: %.3f)", best, av]);

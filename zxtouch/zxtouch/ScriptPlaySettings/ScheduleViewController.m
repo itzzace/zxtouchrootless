@@ -75,7 +75,8 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
     void (^_saved)(void);
     NSDictionary *_old;
     ZXScheduleKind _kind;
-    UIDatePicker *_time, *_date;
+    NSMutableArray<UIDatePicker *> *_times;
+    UIDatePicker *_date;
     NSMutableSet<NSNumber *> *_days;
     NSInteger _seconds;
     UISwitch *_atStart;
@@ -114,10 +115,9 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
     NSDictionary *kinds = @{ @"daily": @(ZXScheduleDaily), @"every": @(ZXScheduleEvery), @"once": @(ZXScheduleOnce) };
     _kind = kind ? [kinds[kind] integerValue] : ZXScheduleOff;
 
-    _time = [self pickerWithMode:UIDatePickerModeTime label:@"Time"];
-    id minutes = ZXScheduleValue(_old, @"minutes", [NSNumber class]);
-    NSInteger shown = minutes ? [minutes integerValue] : 8 * 60;
-    _time.date = [[NSCalendar currentCalendar] dateBySettingHour:shown / 60 minute:shown % 60 second:0 ofDate:[NSDate date] options:0] ?: [NSDate date];
+    _times = [NSMutableArray array];
+    NSArray<NSNumber *> *times = ZXScheduleTimes(_old);
+    for (NSNumber *minutes in times.count ? times : @[@(8 * 60)]) [self addTime:minutes.integerValue];
     _date = [self pickerWithMode:UIDatePickerModeDateAndTime label:@"Date and time"];
     _date.minimumDate = [NSDate date];
     _date.date = ZXScheduleValue(_old, @"date", [NSDate class]) ?: [NSDate dateWithTimeIntervalSinceNow:3600];
@@ -130,6 +130,23 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
     _atStart.accessibilityLabel = @"Run when the device starts";
 }
 
+- (void)addTime:(NSInteger)minutes
+{
+    UIDatePicker *picker = [self pickerWithMode:UIDatePickerModeTime label:@"Time"];
+    picker.date = [[NSCalendar currentCalendar] dateBySettingHour:minutes / 60 minute:minutes % 60 second:0 ofDate:[NSDate date] options:0] ?: [NSDate date];
+    [_times addObject:picker];
+}
+
+- (NSInteger)minutesOf:(UIDatePicker *)picker
+{
+    NSDateComponents *time = [[NSCalendar currentCalendar] components:NSCalendarUnitHour | NSCalendarUnitMinute fromDate:picker.date];
+    return time.hour * 60 + time.minute;
+}
+
+// The daily section is the times, then a button for one more, then the days.
+- (BOOL)isTime:(NSIndexPath *)indexPath { return indexPath.section == ZXScheduleSectionDetail && _kind == ZXScheduleDaily && indexPath.row < _times.count; }
+- (BOOL)isAddTime:(NSIndexPath *)indexPath { return indexPath.section == ZXScheduleSectionDetail && _kind == ZXScheduleDaily && indexPath.row == _times.count; }
+
 #pragma mark - Table
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 3; }
@@ -138,7 +155,7 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
 {
     if (section == ZXScheduleSectionKind) return 4;
     if (section == ZXScheduleSectionStart) return 1;
-    return _kind == ZXScheduleOff ? 0 : (_kind == ZXScheduleDaily ? 2 : 1);
+    return _kind == ZXScheduleOff ? 0 : (_kind == ZXScheduleDaily ? _times.count + 2 : 1);
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
@@ -152,7 +169,7 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    if (indexPath.section == ZXScheduleSectionDetail && indexPath.row == 1) {
+    if (indexPath.section == ZXScheduleSectionDetail && _kind == ZXScheduleDaily && indexPath.row == _times.count + 1) {
         ZXDaysCell *cell = [tableView dequeueReusableCellWithIdentifier:@"Days" forIndexPath:indexPath];
         cell.days = _days;
         return cell;
@@ -164,6 +181,12 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
         cell.tintColor = [UIColor colorNamed:@"AccentColor"];
         return cell;
     }
+    if ([self isAddTime:indexPath]) {
+        cell.textLabel.text = @"Add a time";
+        cell.textLabel.textColor = [UIColor colorNamed:@"AccentColor"];
+        cell.accessibilityTraits = UIAccessibilityTraitButton;
+        return cell;
+    }
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     if (indexPath.section == ZXScheduleSectionStart) {
         cell.textLabel.text = @"Run when the device starts";
@@ -171,7 +194,7 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
         cell.accessoryView = _atStart;
     } else if (_kind == ZXScheduleDaily) {
         cell.textLabel.text = @"Time";
-        cell.accessoryView = _time;
+        cell.accessoryView = _times[indexPath.row];
     } else if (_kind == ZXScheduleOnce) {
         cell.textLabel.text = @"When";
         cell.accessoryView = _date;
@@ -213,13 +236,26 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
 
 - (NSIndexPath *)tableView:(UITableView *)tableView willSelectRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    return indexPath.section == ZXScheduleSectionKind ? indexPath : nil;
+    return indexPath.section == ZXScheduleSectionKind || [self isAddTime:indexPath] ? indexPath : nil;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    _kind = indexPath.row;
+    if ([self isAddTime:indexPath]) [self addTime:([self minutesOf:_times.lastObject] + 60) % (24 * 60)];
+    else _kind = indexPath.row;
     [tableView reloadData];
+}
+
+// A time can be swiped away, except for the last one.
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    if (![self isTime:indexPath] || _times.count < 2) return [UISwipeActionsConfiguration configurationWithActions:@[]];
+    UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:@"Remove" handler:^(UIContextualAction *action, UIView *view, void (^done)(BOOL)) {
+        [self->_times removeObjectAtIndex:indexPath.row];
+        [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        done(YES);
+    }];
+    return [UISwipeActionsConfiguration configurationWithActions:@[remove]];
 }
 
 #pragma mark - Done
@@ -231,9 +267,10 @@ typedef NS_ENUM(NSInteger, ZXScheduleSection) { ZXScheduleSectionKind, ZXSchedul
     NSMutableDictionary *entry = [NSMutableDictionary dictionary];
     if (_atStart.on) entry[@"at_start"] = @YES;
     if (_kind == ZXScheduleDaily) {
-        NSDateComponents *time = [[NSCalendar currentCalendar] components:NSCalendarUnitHour | NSCalendarUnitMinute fromDate:_time.date];
+        NSMutableOrderedSet *times = [NSMutableOrderedSet orderedSet];
+        for (UIDatePicker *picker in _times) [times addObject:@([self minutesOf:picker])];
         entry[@"kind"] = @"daily";
-        entry[@"minutes"] = @(time.hour * 60 + time.minute);
+        entry[@"minutes"] = [times.array sortedArrayUsingSelector:@selector(compare:)];
         if (_days.count < 7) entry[@"days"] = [_days.allObjects sortedArrayUsingSelector:@selector(compare:)];
     } else if (_kind == ZXScheduleEvery) {
         BOOL same = [_old[@"kind"] isEqual:@"every"] && [_old[@"seconds"] isEqual:@(_seconds)] && _old[@"from"];

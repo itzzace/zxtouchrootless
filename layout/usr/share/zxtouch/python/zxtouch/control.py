@@ -61,10 +61,15 @@ class DeviceCommands:
         return self._control(1, self._app(bundle_identifier))[0] == "1"
 
     def press_button(self, button, duration=0.05):
-        """Press "home", "power", "volume_up" or "volume_down". Use a longer duration, in seconds, to hold it."""
-        if button not in BUTTONS:
+        """Press "home", "power", "volume_up" or "volume_down".
+
+        :param button: one of those, or a list to press together
+        :param duration: seconds to hold it
+        """
+        buttons = [button] if isinstance(button, str) else list(button)
+        if not buttons or any(name not in BUTTONS for name in buttons):
             raise ValueError("The button has to be one of: " + ", ".join(BUTTONS))
-        self._control(4, button, int(duration * 1000))
+        self._control(4, ",".join(buttons), int(duration * 1000))
 
     def is_locked(self):
         """Whether the device is on the lock screen."""
@@ -91,7 +96,7 @@ class DeviceCommands:
         """Start a script by itself. Each script has one schedule, and this replaces it.
 
         :param script: a name from the script list, like "Games/Daily reward", or a full path
-        :param daily: a time like "08:30"
+        :param daily: a time like "08:30", or a list of times
         :param days: with daily, only on these days, like ["mon", "fri"]
         :param every: seconds between runs, 60 or more
         :param once: a datetime, in the device's own time if it has no time zone
@@ -103,7 +108,10 @@ class DeviceCommands:
             raise ValueError("days only works together with daily")
         request = {"script": _script_path(script), "at_start": bool(at_start)}
         if daily is not None:
-            request.update(kind="daily", minutes=_minutes(daily))
+            times = [daily] if isinstance(daily, str) else list(daily)
+            if not times:
+                raise ValueError("Give at least one time")
+            request.update(kind="daily", minutes=[_minutes(time_of_day) for time_of_day in times])
             if days is not None:
                 names = [str(day).lower()[:3] for day in days]
                 if not names or any(name not in DAYS for name in names):

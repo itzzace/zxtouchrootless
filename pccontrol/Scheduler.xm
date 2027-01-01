@@ -242,7 +242,7 @@ static NSString *setSchedule(NSDictionary *request, NSError **error) {
     if ([ZXScheduleValue(request, @"at_start", [NSNumber class]) boolValue]) entry[@"at_start"] = @YES;
     if (kind) entry[@"kind"] = kind;
     if ([kind isEqualToString:@"daily"]) {
-        entry[@"minutes"] = ZXScheduleValue(request, @"minutes", [NSNumber class]) ?: @(-1);
+        entry[@"minutes"] = ZXScheduleTimes(request);
         if (ZXScheduleDays(request).count) entry[@"days"] = ZXScheduleDays(request);
     } else if ([kind isEqualToString:@"every"]) {
         double seconds = [ZXScheduleValue(request, @"seconds", [NSNumber class]) doubleValue];

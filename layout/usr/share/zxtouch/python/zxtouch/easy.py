@@ -13,13 +13,14 @@ WHOLE_SCREEN = (0, 0, 0, 0)
 class Match:
     """Something found on the screen, in pixels from the top-left."""
 
-    def __init__(self, x, y, width=1, height=1, score=1.0, text=""):
+    def __init__(self, x, y, width=1, height=1, score=1.0, text="", angle=0):
         self.x = x
         self.y = y
         self.width = width
         self.height = height
         self.score = score
         self.text = text
+        self.angle = angle
 
     @property
     def center(self):
@@ -79,19 +80,21 @@ class EasyCommands:
         finally:
             self.touch(TOUCH_UP, finger_index, x, y)
 
-    def find_image(self, path, region=None, threshold=0.8, other_sizes=False):
+    def find_image(self, path, region=None, threshold=0.8, other_sizes=False, turned=False, inside=None):
         """Find an image on the screen.
 
         :param path: image file. On the device, a plain name like "button.png" means next to your script.
         :param region: (x, y, width, height) to look in. None looks at the whole screen.
         :param threshold: how alike it has to be, from 0 to 1
         :param other_sizes: also look for larger and smaller versions. This is slower.
+        :param turned: also find it when it is turned. This is slower too. The Match has the angle.
+        :param inside: look in this picture instead of on the screen
         :return: a Match, or None
         """
-        found = self.find_images(path, region, threshold, other_sizes, limit=1)
+        found = self.find_images(path, region, threshold, other_sizes, turned, inside, limit=1)
         return found[0] if found else None
 
-    def find_images(self, path, region=None, threshold=0.8, other_sizes=False, limit=20):
+    def find_images(self, path, region=None, threshold=0.8, other_sizes=False, turned=False, inside=None, limit=20):
         """Find every copy of an image, best match first. Takes the same options as find_image().
 
         :param limit: stop after this many, up to 100
@@ -99,11 +102,14 @@ class EasyCommands:
         """
         if not 0 < threshold <= 1:
             raise ValueError("The threshold has to be above 0 and no more than 1")
+        if turned and other_sizes:
+            raise ValueError("Use either other_sizes or turned, not both")
+        extra = [] if inside is None else [self._image_path(inside)]
         rows = self._search(
-            tasktypes.TASK_TEMPLATE_MATCH, self._image_path(path), int(bool(other_sizes)),
-            threshold, self._limit(limit), *_region(region))
-        return [Match(int(x), int(y), int(width), int(height), float(score))
-                for x, y, width, height, score in rows]
+            tasktypes.TASK_TEMPLATE_MATCH, self._image_path(path), 2 if turned else int(bool(other_sizes)),
+            threshold, self._limit(limit), *_region(region), *extra)
+        return [Match(int(x), int(y), int(width), int(height), float(score), angle=float(angle))
+                for x, y, width, height, score, angle in rows]
 
     def find_color(self, color, also=(), region=None, tolerance=10):
         """Find a color, or a pattern of colors, on the screen.
@@ -207,13 +213,17 @@ class EasyCommands:
         return int(limit)
 
     def _image_path(self, path):
+        return self._file_path(path)
+
+    def _file_path(self, path):
+        """A plain name means next to the script."""
         path = os.fspath(path)
         if ";;" in path or "\r" in path or "\n" in path:
-            raise ValueError("The image path can't contain ;; or line breaks")
+            raise ValueError("A file path can't contain ;; or line breaks")
         if path.startswith("/"):
             return path
         if not is_local(getattr(self, "_host", "")):
-            raise ValueError("From a computer, use the full path of the image on the device")
+            raise ValueError("From a computer, use the full path of the file on the device")
         script = getattr(sys.modules.get("__main__"), "__file__", None)
         folder = os.path.dirname(os.path.abspath(script)) if script else os.getcwd()
         return os.path.join(folder, path)

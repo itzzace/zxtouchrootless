@@ -84,6 +84,34 @@ static void testImages(void) {
     assert(find(flat, 20, everywhere, false, 1, hits) == ZX_SEARCH_FLAT_IMAGE);
 }
 
+static void testTurnedImages(void) {
+    ZXImageHit hits[5];
+    float best;
+    enum { BIG = 72 };
+    static uint8_t big[BIG * BIG * 4];
+    drawButton(big, BIG, 0, 0, BIG, false);
+    for (int degrees = 0; degrees < 360; degrees += 23) {
+        clearScreen();
+        double angle = degrees * M_PI / 180;
+        for (int y = -60; y <= 60; y++) {
+            for (int x = -60; x <= 60; x++) {
+                // Where this spot was before the button was turned clockwise.
+                int fromX = (int)lround(35.5 + x * cos(angle) + y * sin(angle)), fromY = (int)lround(35.5 - x * sin(angle) + y * cos(angle));
+                if (fromX < 0 || fromY < 0 || fromX >= BIG || fromY >= BIG) continue;
+                const uint8_t *pixel = big + (fromY * BIG + fromX) * 4;
+                set(screen, W, 210 + x, 330 + y, pixel[0], pixel[1], pixel[2]);
+            }
+        }
+        assert(zxFindTurnedImage(screen, W, H, everywhere, big, BIG, BIG, 0.8f, 5, hits, &best) == 1);
+        assert(abs(hits[0].x + BIG / 2 - 210) <= 2 && abs(hits[0].y + BIG / 2 - 330) <= 2);
+        float off = fabsf(hits[0].angle - degrees);
+        assert(off < 6 || off > 354);
+    }
+    clearScreen();
+    assert(zxFindTurnedImage(screen, W, H, everywhere, big, BIG, BIG, 0.8f, 5, hits, &best) == 0);
+    assert(zxFindTurnedImage(screen, W, H, everywhere, big, 9, 9, 0.8f, 5, hits, &best) <= 0);
+}
+
 static int colors(ZXSearchArea area, const ZXColorPoint *points, int count, int tolerance, int spacing, int limit, ZXColorHit *hits) {
     return zxFindColors(screen, W, H, area, points, count, tolerance, spacing, limit, hits);
 }
@@ -115,6 +143,7 @@ static void testColors(void) {
 
 int main(void) {
     testImages();
+    testTurnedImages();
     testColors();
     puts("ok");
     return 0;

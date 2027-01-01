@@ -55,8 +55,9 @@ static id applicationWithIdentifier(NSString *identifier) {
     return [controller respondsToSelector:find] ? ((id (*)(id, SEL, id))objc_msgSend)(controller, find, identifier) : nil;
 }
 
-// 0 when it is not running, -1 when there is no such app.
-static pid_t pidOfApplication(NSString *identifier) {
+static BOOL processIsGone(pid_t pid) { return kill(pid, 0) != 0 && errno == ESRCH; }
+
+pid_t zxPidOfApplication(NSString *identifier) {
     __block pid_t pid = -1;
     onMain(^{
         id application = applicationWithIdentifier(identifier);
@@ -66,13 +67,12 @@ static pid_t pidOfApplication(NSString *identifier) {
         id state = [application respondsToSelector:stateGetter] ? ((id (*)(id, SEL))objc_msgSend)(application, stateGetter) : nil;
         if (yes(state, @"isRunning") && [state respondsToSelector:pidGetter]) pid = ((int (*)(id, SEL))objc_msgSend)(state, pidGetter);
     });
-    return pid;
+    // SpringBoard can take a moment to notice that an app is gone.
+    return pid > 0 && processIsGone(pid) ? 0 : pid;
 }
 
-static BOOL processIsGone(pid_t pid) { return kill(pid, 0) != 0 && errno == ESRCH; }
-
 static NSString *closeApplication(NSString *identifier, NSError **error) {
-    pid_t pid = pidOfApplication(identifier);
+    pid_t pid = zxPidOfApplication(identifier);
     if (pid < 0) {
         *error = controlError([NSString stringWithFormat:@"There is no app with the identifier %@", identifier]);
         return nil;
@@ -294,14 +294,17 @@ static void sendButton(uint32_t usage, BOOL down) {
     CFRelease(event);
 }
 
-static NSString *pressButton(NSString *name, int milliseconds, NSError **error) {
-    NSDictionary *usages = @{ @"home": @(ZXUsageHome), @"power": @(ZXUsagePower), @"volume_up": @(ZXUsageVolumeUp), @"volume_down": @(ZXUsageVolumeDown) };
-    NSNumber *usage = usages[name];
-    if (!usage) {
-        *error = controlError(@"The button has to be home, power, volume_up or volume_down.");
-        return nil;
+static NSString *pressButtons(NSString *list, int milliseconds, NSError **error) {
+    NSDictionary *known = @{ @"home": @(ZXUsageHome), @"power": @(ZXUsagePower), @"volume_up": @(ZXUsageVolumeUp), @"volume_down": @(ZXUsageVolumeDown) };
+    NSMutableOrderedSet<NSNumber *> *usages = [NSMutableOrderedSet orderedSet];
+    for (NSString *name in [list componentsSeparatedByString:@","]) {
+        if (!known[name]) {
+            *error = controlError(@"The button has to be home, power, volume_up or volume_down.");
+            return nil;
+        }
+        [usages addObject:known[name]];
     }
-    if (usage.intValue == ZXUsagePower) {
+    if ([usages containsObject:@(ZXUsagePower)]) {
         // Pressing it five times in a row can call emergency services.
         static NSMutableArray<NSDate *> *recent;
         static dispatch_once_t once;
@@ -314,14 +317,19 @@ static NSString *pressButton(NSString *name, int milliseconds, NSError **error) 
             }
             [recent addObject:[NSDate date]];
         }
-        milliseconds = MIN(milliseconds, 3000);
+        // So can holding it together with a volume button.
+        milliseconds = MIN(milliseconds, usages.count > 1 ? 1000 : 3000);
     }
     milliseconds = MAX(10, MIN(milliseconds, 10000));
-    noteOwnPress(usage.longValue);
-    sendButton(usage.unsignedIntValue, YES);
+    for (NSNumber *usage in usages) {
+        noteOwnPress(usage.longValue);
+        sendButton(usage.unsignedIntValue, YES);
+    }
     usleep(milliseconds * 1000);
-    noteOwnPress(usage.longValue);
-    sendButton(usage.unsignedIntValue, NO);
+    for (NSNumber *usage in usages.reverseObjectEnumerator) {
+        noteOwnPress(usage.longValue);
+        sendButton(usage.unsignedIntValue, NO);
+    }
     return @"";
 }
 
@@ -336,7 +344,7 @@ NSString *zxDeviceControlFromRawData(UInt8 *eventData, NSError **error) {
     switch (task) {
         case 1: return closeApplication(value, error);
         case 2: {
-            pid_t pid = pidOfApplication(value);
+            pid_t pid = zxPidOfApplication(value);
             if (pid >= 0) return pid > 0 ? @"1" : @"0";
             *error = controlError([NSString stringWithFormat:@"There is no app with the identifier %@", value]);
             return nil;
@@ -344,7 +352,7 @@ NSString *zxDeviceControlFromRawData(UInt8 *eventData, NSError **error) {
         case 3: return [NSString stringWithFormat:@"%@;;%d;;%d", frontApplication(), zxDeviceIsLocked(), screenIsOn()];
         case 4: {
             NSArray<NSString *> *parts = [value componentsSeparatedByString:@";;"];
-            return pressButton(parts[0], parts.count > 1 ? parts[1].intValue : 50, error);
+            return pressButtons(parts[0], parts.count > 1 ? parts[1].intValue : 50, error);
         }
         case 5: return lockDevice(error);
         case 6: {

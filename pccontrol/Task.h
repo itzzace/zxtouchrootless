@@ -36,6 +36,8 @@
 #define TASK_DEVICE_CONTROL 34
 // Scripts that start by themselves. See Scheduler.h.
 #define TASK_SCHEDULE 35
+// Sounds, links, pictures, forms and so on. See ScriptTools.h.
+#define TASK_SCRIPT_TOOL 36
 
 
 // Used only by zxtouch-runner on its own connection. See Runner.h.

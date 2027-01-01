@@ -71,8 +71,121 @@
         runButton.tintColor = running ? [UIColor colorNamed:@"AccentColor"] : [UIColor systemGreenColor];
         [items addObject:runButton];
     }
+    if ([currentFilePath.pathExtension.lowercaseString isEqualToString:@"py"]) {
+        UIBarButtonItem *insert = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:[self insertMenu]];
+        insert.accessibilityLabel = @"Insert a command";
+        [items addObject:insert];
+    }
     if (isSaveButtonShown) [items addObject:[[UIBarButtonItem alloc] initWithTitle:@"Save" style:UIBarButtonItemStylePlain target:self action:@selector(saveFile)]];
     [self.navigationItem setRightBarButtonItems:items animated:YES];
+}
+
+#pragma mark - Inserting commands
+
+- (UIMenu *)insertMenu {
+    NSArray *groups = @[
+        @[@"Tap and swipe", @"hand.tap", @[
+            @[@"Tap", @"device.tap(390, 844)"],
+            @[@"Press and hold", @"device.tap(390, 844, duration=1)"],
+            @[@"Swipe", @"device.swipe(600, 2000, 600, 800)"],
+            @[@"Press a button", @"device.press_button(\"home\")"],
+            @[@"Type text", @"device.insert_text(\"hello\")"]]],
+        @[@"Find and tap", @"viewfinder", @[
+            @[@"Tap text", @"device.tap_text(\"Claim\", timeout=10)"],
+            @[@"Tap an image", @"device.tap_image(\"button.png\", timeout=10)"],
+            @[@"Tap a color", @"device.tap_color(\"#ff3b30\", timeout=10)"],
+            @[@"If text is there", @"if device.find_text(\"Claim\"):\n    print(\"found it\")"],
+            @[@"If an image is there", @"if device.find_image(\"button.png\"):\n    print(\"found it\")"]]],
+        @[@"Wait and repeat", @"clock.arrow.circlepath", @[
+            @[@"Wait a second", @"time.sleep(1)", @"import time"],
+            @[@"Wait for text", @"device.wait_for_text(\"Done\", timeout=30)"],
+            @[@"Repeat 10 times", @"for i in range(10):\n    print(i)"],
+            @[@"Repeat until stopped", @"while True:\n    time.sleep(1)", @"import time"],
+            @[@"Keep the screen on", @"device.keep_awake()"]]],
+        @[@"Apps and device", @"square.grid.2x2", @[
+            @[@"Open an app", @"device.open_app(\"com.apple.Preferences\")"],
+            @[@"Close an app", @"device.close_app(\"com.apple.Preferences\")"],
+            @[@"Open a link", @"device.open_url(\"https://example.com\")"],
+            @[@"Unlock", @"device.unlock()"],
+            @[@"Lock", @"device.lock()"]]],
+        @[@"Messages", @"text.bubble", @[
+            @[@"Show an alert", @"device.show_alert_box(\"Title\", \"Message\", 3)"],
+            @[@"Ask several things", @"answers = device.ask_form(\"Settings\", {\"Name\": \"\", \"Runs\": 10, \"Sound\": True})"],
+            @[@"Play a sound", @"device.play_sound(\"ding.mp3\")"],
+            @[@"Write to the log", @"print(\"hello\")"]]],
+    ];
+    __weak typeof(self) weakSelf = self;
+    NSMutableArray *menus = [NSMutableArray array];
+    for (NSArray *group in groups) {
+        NSMutableArray *commands = [NSMutableArray array];
+        for (NSArray *command in group[2]) {
+            [commands addObject:[UIAction actionWithTitle:command[0] image:nil identifier:nil handler:^(UIAction *action) {
+                [weakSelf insertCommand:command[1] needing:command.count > 2 ? command[2] : nil];
+            }]];
+        }
+        [menus addObject:[UIMenu menuWithTitle:group[0] image:[UIImage systemImageNamed:group[1]] identifier:nil options:0 children:commands]];
+    }
+    return [UIMenu menuWithTitle:@"" children:menus];
+}
+
+- (void)putText:(NSString *)text at:(NSRange)range {
+    UITextPosition *start = [_textInput positionFromPosition:_textInput.beginningOfDocument offset:range.location];
+    UITextPosition *end = [_textInput positionFromPosition:start offset:range.length];
+    // This way it can be undone.
+    if (start && end) [_textInput replaceRange:[_textInput textRangeFromPosition:start toPosition:end] withText:text];
+}
+
+- (NSRange)find:(NSString *)pattern in:(NSString *)script {
+    return [script rangeOfString:pattern options:NSRegularExpressionSearch];
+}
+
+// Goes on a line of its own, lined up with the line the cursor is on. Also adds
+// what the command needs to work, if the script does not have it yet.
+- (void)insertCommand:(NSString *)command needing:(NSString *)import {
+    NSString *script = _textInput.text ?: @"";
+    NSRange client = [self find:@"(?m)^(from zxtouch\\.client import .*|import zxtouch.*)$" in:script];
+    BOOL needsDevice = [command containsString:@"device."] && [self find:@"(?m)^\\s*device\\s*=" in:script].location == NSNotFound;
+    BOOL needsImport = import && [self find:[NSString stringWithFormat:@"(?m)^%@\\b", import] in:script].location == NSNotFound;
+
+    NSUInteger cursor = MIN(NSMaxRange(_textInput.selectedRange), script.length);
+    // Above the import there is no device yet.
+    if (client.location != NSNotFound && cursor <= NSMaxRange(client)) cursor = script.length;
+    NSRange line = [script lineRangeForRange:NSMakeRange(cursor, 0)];
+    NSString *current = [script substringWithRange:line];
+    NSUInteger end = NSMaxRange(line) - ([current hasSuffix:@"\n"] ? 1 : 0);
+    NSString *bare = [current stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *indent = [current substringToIndex:[self find:@"^[ \\t]*" in:current].length];
+    if (bare.length == 0 && line.location > 0) {
+        // An empty line right below "while True:" belongs inside it.
+        NSString *above = [script substringWithRange:[script lineRangeForRange:NSMakeRange(line.location - 1, 0)]];
+        if ([[above stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] hasSuffix:@":"]) {
+            NSString *inside = [[above substringToIndex:[self find:@"^[ \\t]*" in:above].length] stringByAppendingString:@"    "];
+            if (inside.length > indent.length) indent = inside;
+        }
+    }
+    if ([bare hasSuffix:@":"]) indent = [indent stringByAppendingString:@"    "];
+    NSString *text = [indent stringByAppendingString:[command stringByReplacingOccurrencesOfString:@"\n" withString:[@"\n" stringByAppendingString:indent]]];
+    NSRange place = bare.length ? NSMakeRange(end, 0) : NSMakeRange(line.location, end - line.location);
+    if (bare.length) text = [@"\n" stringByAppendingString:text];
+
+    // From the bottom up, so the places further up stay right.
+    [self putText:text at:place];
+    NSUInteger after = place.location + text.length;
+    if (needsDevice) {
+        NSString *create = @"device = zxtouch(\"127.0.0.1\")";
+        BOOL hasClient = client.location != NSNotFound;
+        NSString *setUp = hasClient ? [@"\n\n" stringByAppendingString:create] : [NSString stringWithFormat:@"from zxtouch.client import zxtouch\n\n%@\n\n", create];
+        [self putText:setUp at:NSMakeRange(hasClient ? NSMaxRange(client) : 0, 0)];
+        after += setUp.length;
+    }
+    if (needsImport) {
+        NSString *first = [import stringByAppendingString:@"\n"];
+        [self putText:first at:NSMakeRange(0, 0)];
+        after += first.length;
+    }
+    _textInput.selectedRange = NSMakeRange(MIN(after, _textInput.text.length), 0);
+    [_textInput becomeFirstResponder];
+    [_textInput scrollRangeToVisible:_textInput.selectedRange];
 }
 
 #pragma mark - Running

@@ -4,7 +4,7 @@
 // When scripts start by themselves. Shared by the app, which edits this, and the
 // tweak, which runs the scripts. The file maps a script's path to:
 //   kind      "daily", "every" or "once". Missing when it only runs at start.
-//   minutes   daily: minutes after midnight
+//   minutes   daily: a list of minutes after midnight
 //   days      daily: weekdays from 1 (Sunday) to 7. Missing or empty is every day.
 //   seconds   every: how long between runs
 //   from      every: when it was set. Runs are counted from here.
@@ -76,6 +76,15 @@ static inline NSArray<NSNumber *> *ZXScheduleDays(NSDictionary *entry)
     return days.count == 7 ? @[] : [days.array sortedArrayUsingSelector:@selector(compare:)];
 }
 
+static inline NSArray<NSNumber *> *ZXScheduleTimes(NSDictionary *entry)
+{
+    NSMutableOrderedSet *times = [NSMutableOrderedSet orderedSet];
+    for (id time in ZXScheduleValue(entry, @"minutes", [NSArray class])) {
+        if ([time isKindOfClass:[NSNumber class]] && [time integerValue] >= 0 && [time integerValue] < 24 * 60) [times addObject:@([time integerValue])];
+    }
+    return [times.array sortedArrayUsingSelector:@selector(compare:)];
+}
+
 // The first run after a moment, or nil if there is none.
 static inline NSDate *ZXScheduleNext(NSDictionary *entry, NSDate *after, NSCalendar *calendar)
 {
@@ -92,18 +101,18 @@ static inline NSDate *ZXScheduleNext(NSDictionary *entry, NSDate *after, NSCalen
         return [from dateByAddingTimeInterval:(MAX(passed, 0) + 1) * seconds];
     }
     if ([kind isEqualToString:@"daily"]) {
-        NSInteger minutes = [ZXScheduleValue(entry, @"minutes", [NSNumber class]) integerValue];
-        if (minutes < 0 || minutes >= 24 * 60) return nil;
         NSArray<NSNumber *> *days = ZXScheduleDays(entry);
         NSDate *first = nil;
-        for (NSNumber *day in days.count ? days : @[@0]) {
-            NSDateComponents *wanted = [[NSDateComponents alloc] init];
-            wanted.hour = minutes / 60;
-            wanted.minute = minutes % 60;
-            wanted.second = 0;
-            if (day.integerValue) wanted.weekday = day.integerValue;
-            NSDate *date = [calendar nextDateAfterDate:after matchingComponents:wanted options:NSCalendarMatchNextTime];
-            if (date && (!first || [date compare:first] == NSOrderedAscending)) first = date;
+        for (NSNumber *time in ZXScheduleTimes(entry)) {
+            for (NSNumber *day in days.count ? days : @[@0]) {
+                NSDateComponents *wanted = [[NSDateComponents alloc] init];
+                wanted.hour = time.integerValue / 60;
+                wanted.minute = time.integerValue % 60;
+                wanted.second = 0;
+                if (day.integerValue) wanted.weekday = day.integerValue;
+                NSDate *date = [calendar nextDateAfterDate:after matchingComponents:wanted options:NSCalendarMatchNextTime];
+                if (date && (!first || [date compare:first] == NSOrderedAscending)) first = date;
+            }
         }
         return first;
     }
@@ -133,12 +142,18 @@ static inline NSString *ZXScheduleText(NSDictionary *entry)
         NSDate *date = ZXScheduleValue(entry, @"date", [NSDate class]);
         if (date) text = [@"Once, " stringByAppendingString:[formatter stringFromDate:date]];
     } else if ([kind isEqualToString:@"daily"]) {
-        NSInteger minutes = [ZXScheduleValue(entry, @"minutes", [NSNumber class]) integerValue];
-        NSDateComponents *time = [[NSDateComponents alloc] init];
-        time.year = 2026; time.month = 1; time.day = 15;
-        time.hour = minutes / 60; time.minute = minutes % 60;
         formatter.dateStyle = NSDateFormatterNoStyle;
         formatter.timeStyle = NSDateFormatterShortStyle;
+        NSMutableArray<NSString *> *times = [NSMutableArray array];
+        for (NSNumber *minutes in ZXScheduleTimes(entry)) {
+            NSDateComponents *time = [[NSDateComponents alloc] init];
+            time.year = 2026; time.month = 1; time.day = 15;
+            time.hour = minutes.integerValue / 60; time.minute = minutes.integerValue % 60;
+            [times addObject:[formatter stringFromDate:[[NSCalendar currentCalendar] dateFromComponents:time]]];
+        }
+        if (times.count == 0) return atStart ? @"When the device starts" : nil;
+        NSString *at = times.count > 3 ? [NSString stringWithFormat:@"%lu times", (unsigned long)times.count]
+                                       : [@"at " stringByAppendingString:[times componentsJoinedByString:@", "]];
         NSArray<NSNumber *> *days = ZXScheduleDays(entry);
         NSString *when = @"Every day";
         if ([days isEqualToArray:@[@2, @3, @4, @5, @6]]) when = @"Weekdays";
@@ -148,7 +163,7 @@ static inline NSString *ZXScheduleText(NSDictionary *entry)
             for (NSNumber *day in days) [names addObject:formatter.shortWeekdaySymbols[day.integerValue - 1]];
             when = [names componentsJoinedByString:@", "];
         }
-        text = [NSString stringWithFormat:@"%@ at %@", when, [formatter stringFromDate:[[NSCalendar currentCalendar] dateFromComponents:time]]];
+        text = [NSString stringWithFormat:times.count > 3 ? @"%@, %@" : @"%@ %@", when, at];
     }
     if (!atStart) return text;
     return text ? [text stringByAppendingString:@", and at start"] : @"When the device starts";

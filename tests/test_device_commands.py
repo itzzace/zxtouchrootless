@@ -42,8 +42,12 @@ class DeviceCommandsTests(unittest.TestCase):
         device.press_button("home")
         device.press_button("volume_up", duration=1.5)
         self.assertEqual(device.s.sent, [b"344;;home;;50\r\n", b"344;;volume_up;;1500\r\n"])
-        with self.assertRaises(ValueError):
-            self.device().press_button("camera")
+        device = self.device(b"0;;")
+        device.press_button(["power", "volume_up"])
+        self.assertEqual(device.s.sent, [b"344;;power,volume_up;;50\r\n"])
+        for bad in ("camera", [], ["home", "camera"]):
+            with self.assertRaises(ValueError):
+                self.device().press_button(bad)
 
     def test_lock_screen(self):
         device = self.device(b"0;;com.apple.springboard;;1;;0", b"0;;", b"0;;", b"0;;")
@@ -65,13 +69,14 @@ class DeviceCommandsTests(unittest.TestCase):
     def test_schedule(self):
         folder = control.SCRIPTS_FOLDER
         self.assertEqual(self.scheduled("Games/A", daily="08:30", days=["Mon", "friday"]),
-                         {"script": folder + "Games/A.bdl", "at_start": False, "kind": "daily", "minutes": 510, "days": [2, 6]})
+                         {"script": folder + "Games/A.bdl", "at_start": False, "kind": "daily", "minutes": [510], "days": [2, 6]})
         self.assertEqual(self.scheduled("/x/A.bdl/", every=90, at_start=True),
                          {"script": "/x/A.bdl", "at_start": True, "kind": "every", "seconds": 90})
+        self.assertEqual(self.scheduled("A", daily=["08:00", "20:30"])["minutes"], [480, 1230])
         when = datetime(2030, 1, 2, 3, 4)
         self.assertEqual(self.scheduled("A", once=when)["date"], when.timestamp())
         self.assertEqual(self.scheduled("A", at_start=True), {"script": folder + "A.bdl", "at_start": True})
-        for bad in ({}, {"daily": "25:00"}, {"daily": "8"}, {"daily": "08:00", "every": 60}, {"every": 60, "days": ["mon"]},
+        for bad in ({}, {"daily": "25:00"}, {"daily": "8"}, {"daily": []}, {"daily": "08:00", "every": 60}, {"every": 60, "days": ["mon"]},
                     {"daily": "08:00", "days": ["someday"]}, {"daily": "08:00", "days": []}):
             with self.subTest(bad), self.assertRaises(ValueError):
                 self.device().schedule("A", **bad)

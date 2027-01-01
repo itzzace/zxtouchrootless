@@ -24,6 +24,7 @@
 #import "ConfigManager.h"
 #import "RemoteDashboardServer.h"
 #import "../RemoteControlSettings.h"
+#import "../NetworkFolderSettings.h"
 #import "../AppearanceSetting.h"
 
 #define SETTING_CELL_SWITCH 0
@@ -147,6 +148,8 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
     if ([title isEqualToString:@"Password"]) return @"key";
     if ([title containsString:@"Touch"]) return @"hand.tap";
     if ([title containsString:@"Double-click"]) return @"bolt.badge.clock";
+    if ([title isEqualToString:@"Network Folder"]) return @"externaldrive.connected.to.line.below";
+    if ([title isEqualToString:@"Folder Address"]) return @"link";
     if ([title containsString:@"Volume"]) return @"speaker.wave.2";
     if ([title containsString:@"Default Trigger"]) return @"play.square.stack";
     if ([title containsString:@"Switch App"]) return @"arrow.triangle.2.circlepath";
@@ -186,6 +189,21 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
             @"title": @"Password",
             @"secondary_title": password.length ? password : @"None. Anyone on your Wi-Fi can connect",
             @"row_click_handler": NSStringFromSelector(@selector(handleRemotePasswordTap:))
+        }];
+    }
+    BOOL networkFolder = ZXNetworkFolderIsEnabled();
+    [cells addObject:@{
+        @"type": @(SETTING_CELL_SWITCH),
+        @"title": @"Network Folder",
+        @"switch_click_handler": NSStringFromSelector(@selector(handleNetworkFolderToggle:)),
+        @"switch_init_status": @(networkFolder)
+    }];
+    if (networkFolder) {
+        [cells addObject:@{
+            @"type": @(SETTING_CELL_ENTRY),
+            @"title": @"Folder Address",
+            @"secondary_title": @"Tap to see how to open it",
+            @"row_click_handler": NSStringFromSelector(@selector(handleNetworkFolderTap:))
         }];
     }
     return cells;
@@ -583,6 +601,57 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
         [self saveRemoteControl:YES password:ZXRemoteControlRandomPassword()];
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (NSString *)networkFolderAddress {
+    NSString *host = [NSURL URLWithString:ZXRemoteDashboardURL()].host ?: @"device-address";
+    return [NSString stringWithFormat:@"http://%@:%d", host, ZX_NETWORK_FOLDER_PORT];
+}
+
+- (void)saveNetworkFolder:(BOOL)enabled password:(NSString *)password {
+    if (!ZXNetworkFolderSave(enabled, password)) {
+        [Util showAlertBoxWithOneOption:self title:@"Error" message:@"Unable to save the network folder settings." buttonString:@"OK"];
+    }
+    [self reloadSettingsModel];
+}
+
+- (void)handleNetworkFolderToggle:(UISwitch *)s {
+    [self saveNetworkFolder:[s isOn] password:ZXNetworkFolderPassword() ?: ZXRemoteControlRandomPassword()];
+    if (ZXNetworkFolderIsEnabled()) [self handleNetworkFolderTap:nil];
+}
+
+- (void)handleNetworkFolderTap:(TableViewCellWithEntry *)cell {
+    NSString *password = ZXNetworkFolderPassword();
+    NSString *message = [NSString stringWithFormat:@"Opens your scripts on a computer on the same Wi-Fi.\n\n%@\nName: %@\nPassword: %@\n\nOn a Mac, choose Go, then Connect to Server in Finder.",
+                         [self networkFolderAddress], ZX_NETWORK_FOLDER_USER, password.length ? password : @"none"];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Network Folder" message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Copy Address" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        UIPasteboard.generalPasteboard.string = [self networkFolderAddress];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Change Password" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self askForNetworkFolderPassword]; }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)askForNetworkFolderPassword {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Network Folder Password"
+        message:@"Leave it blank to let anyone on your Wi-Fi open and change your scripts." preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = ZXNetworkFolderPassword();
+        field.placeholder = @"No password";
+        field.clearButtonMode = UITextFieldViewModeAlways;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.smartQuotesType = UITextSmartQuotesTypeNo;
+        field.smartDashesType = UITextSmartDashesTypeNo;
+    }];
+    // Held directly so a missing field can never be read as a blank password.
+    UITextField *passwordField = alert.textFields.firstObject;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self saveNetworkFolder:YES password:passwordField.text ?: @""];
+    }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 

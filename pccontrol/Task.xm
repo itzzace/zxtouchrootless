@@ -21,6 +21,7 @@
 #include "Runner.h"
 #include "DeviceControl.h"
 #include "Scheduler.h"
+#include "ScriptTools.h"
 #include <limits.h>
 #include <stdlib.h>
 
@@ -425,11 +426,12 @@ void processTask(UInt8 *buff, CFWriteStreamRef writeStreamRef, volatile sig_atom
             }
         }
     }
-    else if (taskType == TASK_DEVICE_CONTROL || taskType == TASK_SCHEDULE)
+    else if (taskType == TASK_DEVICE_CONTROL || taskType == TASK_SCHEDULE || taskType == TASK_SCRIPT_TOOL)
     {
         @autoreleasepool {
             NSError *err = nil;
-            NSString *result = taskType == TASK_SCHEDULE ? zxScheduleFromRawData(eventData, &err) : zxDeviceControlFromRawData(eventData, &err);
+            NSString *result = taskType == TASK_SCHEDULE ? zxScheduleFromRawData(eventData, &err)
+                : taskType == TASK_SCRIPT_TOOL ? zxScriptToolFromRawData(eventData, &err) : zxDeviceControlFromRawData(eventData, &err);
             NSString *reply = err ? [err localizedDescription] : [NSString stringWithFormat:@"0;;%@\r\n", result ?: @""];
             notifyClient((UInt8*)[reply UTF8String], writeStreamRef);
         }

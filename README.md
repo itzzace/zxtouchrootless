@@ -144,6 +144,10 @@ Scripts searches and filters the library, runs or stops scripts, downloads entri
 
 The URL contains a private access token. Do not share it outside your local network. Dashboard hosting runs inside SpringBoard, so it remains available when the ZXTouch app is closed.
 
+### Network folder
+
+Turn on Settings, then Network Folder, to open your scripts on a computer on the same Wi-Fi. It is off until you turn it on, and it has its own password. On a Mac, choose Go, then Connect to Server in Finder, and enter the address the app shows. Anyone with the address and password can change your scripts, and files are not encrypted on the way, so only use it on a network you trust.
+
 ### Automation triggers
 
 Open Settings, then Automation, in the app to assign actions to button click patterns. Volume Up, Volume Down, and the Home Button can each be set to 1-5 clicks and run Open Panel or Stop, Toggle Panel, Stop Script, Toggle Recording, or a selected `.bdl` script.
@@ -202,9 +206,10 @@ server: 0\r\n                        (or -1;;<message>\r\n, then it disconnects)
 |--------|--------|
 | `tap` / `swipe` | New, not tested on a device yet |
 | `find_image` / `find_color` / `find_text` and their `wait_for_` and `tap_` versions | New, not tested on a device yet |
-| `open_app` / `close_app` / `front_app` / `is_app_open` | New, tested in the iOS 27 simulator only |
-| `press_button` / `lock` / `unlock` / `is_locked` | New, tested in the iOS 27 simulator only. Unlocking with a passcode is untested |
-| `schedule` / `schedules` / `unschedule` | New, tested in the iOS 27 simulator only |
+| `open_app` / `close_app` / `front_app` / `is_app_open` | New, tested in the iOS 17, 18 and 27 simulators only |
+| `press_button` / `lock` / `unlock` / `is_locked` | New, tested in the iOS 17, 18 and 27 simulators only. Unlocking with a passcode is untested |
+| `schedule` / `schedules` / `unschedule` | New, tested in the iOS 17, 18 and 27 simulators only |
+| `ask_form` / `keep_awake` / `play_sound` / `vibrate` / `open_url` / `save_screenshot` / `add_to_photos` / `app_info` / `memory_used` / `respring` | New, tested in the iOS 17, 18 and 27 simulators only. Vibrating is untested |
 | `touch` / `touch_with_list` | Working |
 | `switch_to_app` | Working |
 | `show_alert_box` | Working |
@@ -252,7 +257,7 @@ device.disconnect()
 |---------|--------------|
 | `tap(x, y, duration=0.05, finger_index=1)` | Taps a spot |
 | `swipe(start_x, start_y, end_x, end_y, duration=0.3, finger_index=1)` | Drags from one spot to another |
-| `find_image(path, region=None, threshold=0.8, other_sizes=False)` | Finds an image |
+| `find_image(path, region=None, threshold=0.8, other_sizes=False, turned=False, inside=None)` | Finds an image |
 | `find_images(..., limit=20)` | Finds every copy of an image, best match first |
 | `find_color(color, also=(), region=None, tolerance=10)` | Finds a color, or a pattern of colors |
 | `find_colors(..., limit=20, spacing=10)` | Finds every spot with the color or pattern |
@@ -264,6 +269,7 @@ device.disconnect()
 - A `region` is `(x, y, width, height)`. Searching a smaller part of the screen is faster
 - Colors can be `(255, 59, 48)` or `"#ff3b30"`. Each part can be off by `tolerance`
 - `find_image` also compares colors, so a red button and a blue one with the same icon are not mixed up. `other_sizes=True` finds larger and smaller versions too, but takes longer
+- `turned=True` finds an image at any angle, and the match says which in `angle`. `inside="shot.png"` looks in a saved picture instead of on the screen
 - `find_text` ignores capital letters. It returns the whole line, so `tap_text` taps the middle of that line
 
 A pattern is one color plus others at fixed distances from it. It is a quick way to recognize a button or icon without an image:
@@ -287,6 +293,7 @@ device.is_app_open("com.apple.Preferences")     # also true in the background
 
 device.press_button("home")                     # home, power, volume_up or volume_down
 device.press_button("volume_down", duration=1)  # hold it for a second
+device.press_button(["power", "volume_up"])      # several at once
 
 device.lock()
 device.unlock()                                 # turns on the screen and opens the lock screen
@@ -307,6 +314,7 @@ Scripts can start by themselves. In the app, tap ••• on a script, then Sch
 
 ```python
 device.schedule("Daily reward", daily="08:30")
+device.schedule("Daily reward", daily=["08:30", "20:00"])
 device.schedule("Daily reward", daily="08:30", days=["mon", "fri"])
 device.schedule("Games/Farm", every=2 * 60 * 60)          # seconds, 60 or more
 device.schedule("Games/Farm", at_start=True)              # when the home screen starts
@@ -321,6 +329,46 @@ device.unschedule("Daily reward")
 - If another script is running, the scheduled one waits up to 30 minutes for it
 - A run that is missed by more than 10 minutes, because the device was off or not jailbroken, is skipped
 - Skipped runs are written to the log
+
+---
+
+## Ask for settings
+
+`ask_form()` asks several things in one popup. The starting values decide what each question looks like:
+
+```python
+answers = device.ask_form("Farm settings", {
+    "Name": "Player 1",         # text
+    "Runs": 10,                 # a number
+    "Sound": True,              # a switch
+    "Server": ["US", "EU"],     # pick one
+}, message="Used for the whole run.", button="Start", remember=True)
+
+if answers is None:
+    raise SystemExit            # it was cancelled
+print(answers["Runs"])
+```
+
+`remember=True` starts with the last answers next time. Don't use it for passwords, because the answers are saved on the device.
+
+---
+
+## Other tools
+
+```python
+device.keep_awake()                              # the screen stays on until the script ends
+device.play_sound("ding.mp3", volume=0.5)        # also stop_sound, pause_sound and resume_sound
+device.vibrate()                                 # iPhone only
+device.open_url("https://example.com")
+
+device.save_screenshot("shot.png")               # next to your script
+device.save_screenshot("button.png", region=(100, 200, 300, 150))
+device.add_to_photos("shot.png")
+
+device.app_info("com.apple.Preferences")         # name, version, app_folder and data_folder
+device.memory_used("com.apple.Preferences")      # in MB
+device.respring()                                # this ends the script too
+```
 
 ---
 

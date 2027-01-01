@@ -37,6 +37,7 @@
 #include "Play.h"
 #include "DeviceControl.h"
 #include "Scheduler.h"
+#include "NetworkFolder.h"
 #include "TouchIndicator/TouchIndicatorWindow.h"
 #include <roothide.h>
 
@@ -415,4 +416,5 @@ Boolean init()
     dispatch_async(dispatch_get_main_queue(), ^{
         ZXDashboardReloadConfiguration();
     });
+    zxWatchNetworkFolder();
 }

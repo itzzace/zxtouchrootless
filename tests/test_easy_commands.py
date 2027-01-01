@@ -59,12 +59,20 @@ class EasyCommandsTests(unittest.TestCase):
         self.assertAlmostEqual(self.clock.now, 100.5)
 
     def test_find_images(self):
-        device = self.device(b"0;;10,,20,,30,,41,,0.987;;5,,6,,30,,41,,0.850")
+        device = self.device(b"0;;10,,20,,30,,41,,0.987,,0.0;;5,,6,,30,,41,,0.850,,0.0")
         found = device.find_images("/a b.png", region=(1, 2, 3, 4), threshold=0.7, other_sizes=True, limit=5)
         self.assertEqual(device.s.sent, [b"21/a b.png;;1;;0.7;;5;;1;;2;;3;;4\r\n"])
         self.assertEqual([(m.x, m.y, m.width, m.height, m.score) for m in found],
                          [(10, 20, 30, 41, 0.987), (5, 6, 30, 41, 0.85)])
         self.assertEqual(found[0].center, (25, 40))
+
+    def test_turned_images_and_saved_pictures(self):
+        device = self.device(b"0;;10,,20,,30,,41,,0.9,,37.5", b"0;;")
+        self.assertEqual(device.find_image("/a.png", turned=True).angle, 37.5)
+        device.find_image("/a.png", inside="/shot.png")
+        self.assertEqual(device.s.sent, [b"21/a.png;;2;;0.8;;1;;0;;0;;0;;0\r\n", b"21/a.png;;0;;0.8;;1;;0;;0;;0;;0;;/shot.png\r\n"])
+        with self.assertRaises(ValueError):
+            self.device().find_image("/a.png", turned=True, other_sizes=True)
 
     def test_not_found_is_none_and_errors_are_raised(self):
         self.assertIsNone(self.device(b"0;;").find_image("/a.png"))
@@ -116,7 +124,7 @@ class EasyCommandsTests(unittest.TestCase):
         self.assertEqual(len(device.s.sent), 4)     # at 0, 1, 2 and 2.5 seconds
 
     def test_tap_what_was_found(self):
-        device = self.device(b"0;;10,,20,,30,,40,,0.9", b"0;;")
+        device = self.device(b"0;;10,,20,,30,,40,,0.9,,0.0", b"0;;")
         self.assertIsInstance(device.tap_image("/a.png"), Match)
         self.assertEqual(device.s.sent[1:], [b"1011010025000400\r\n", b"1010010025000400\r\n"])
         self.assertIsNone(device.tap_image("/a.png"))

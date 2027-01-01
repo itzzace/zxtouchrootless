@@ -12,7 +12,7 @@
 #include <string.h>
 
 typedef struct { int x, y, width, height; } ZXSearchArea;
-typedef struct { int x, y, width, height; float score; } ZXImageHit;
+typedef struct { int x, y, width, height; float score, angle; } ZXImageHit;
 typedef struct { int red, green, blue, dx, dy; } ZXColorPoint;
 typedef struct { int x, y; } ZXColorHit;
 
@@ -270,7 +270,7 @@ static int zxFindOneSize(const uint8_t *screen, int screenWidth, ZXSearchArea ar
                 for (int x = 0; x + small.width <= part.width; x++) {
                     float score = zxLikeness(&part, &small, smallEnergy, x, y);
                     if (score < threshold - 0.3f) continue;
-                    ZXImageHit hit = {x * factor + shiftX, y * factor + shiftY, w, h, score};
+                    ZXImageHit hit = {x * factor + shiftX, y * factor + shiftY, w, h, score, 0};
                     candidateCount = zxKeepHit(candidates, candidateCount, room, hit, w / 2 + 1, h / 2 + 1);
                 }
             }
@@ -281,7 +281,7 @@ static int zxFindOneSize(const uint8_t *screen, int screenWidth, ZXSearchArea ar
     for (int i = 0; i < candidateCount; i++) {
         // A few spots around it first, then every pixel around the best of those.
         int stride = factor / 4 > 1 ? factor / 4 : 1;
-        ZXImageHit best = {candidates[i].x, candidates[i].y, w, h, -1};
+        ZXImageHit best = {candidates[i].x, candidates[i].y, w, h, -1, 0};
         zxSearchAround(gray, &full, energy, factor, stride, &best);
         if (stride > 1 && best.score > threshold - 0.3f) zxSearchAround(gray, &full, energy, stride - 1, 1, &best);
         if (best.score < 0) continue;
@@ -303,6 +303,82 @@ done:
     if (part.gray != gray->gray) zxFreeGray(&part);
     free(candidates);
     return result;
+}
+
+// The middle of the image, turned clockwise. Only as much as is filled at any
+// angle, so the corners never have to be guessed. The caller frees it.
+static uint8_t *zxTurnedMiddle(const uint8_t *image, int width, int height, double degrees, int *side) {
+    int shorter = width < height ? width : height;
+    *side = (int)floor((shorter - 1) / sqrt(2));
+    if (*side < 8) return NULL;
+    uint8_t *turned = (uint8_t *)malloc((size_t)*side * *side * 4);
+    if (!turned) return NULL;
+    double angle = degrees * M_PI / 180, c = cos(angle), s = sin(angle);
+    double middleX = (width - 1) / 2.0, middleY = (height - 1) / 2.0, half = (*side - 1) / 2.0;
+    for (int row = 0; row < *side; row++) {
+        for (int column = 0; column < *side; column++) {
+            double dx = column - half, dy = row - half;
+            double x = middleX + dx * c + dy * s, y = middleY - dx * s + dy * c;
+            int left = (int)x, top = (int)y;
+            int right = left + 1 < width ? left + 1 : left, below = top + 1 < height ? top + 1 : top;
+            double fx = x - left, fy = y - top;
+            for (int channel = 0; channel < 4; channel++) {
+                #define ZX_AT(px, py) image[((size_t)(py) * width + (px)) * 4 + channel]
+                double value = (ZX_AT(left, top) * (1 - fx) + ZX_AT(right, top) * fx) * (1 - fy)
+                             + (ZX_AT(left, below) * (1 - fx) + ZX_AT(right, below) * fx) * fy;
+                #undef ZX_AT
+                turned[((size_t)row * *side + column) * 4 + channel] = (uint8_t)(value + 0.5);
+            }
+        }
+    }
+    return turned;
+}
+
+// Like zxFindImage, for an image that may be turned. Tries every 10 degrees,
+// then closer to the best one.
+static int zxFindTurnedImage(const uint8_t *screen, int screenWidth, int screenHeight, ZXSearchArea area,
+                             const uint8_t *image, int imageWidth, int imageHeight,
+                             float threshold, int limit, ZXImageHit *hits, float *bestScore) {
+    *bestScore = 0;
+    if (limit < 1 || !zxClampArea(&area, screenWidth, screenHeight)) return 0;
+    ZXGray gray = {0};
+    ZXImageHit *tried = (ZXImageHit *)malloc(limit * sizeof(ZXImageHit));
+    int found = ZX_SEARCH_NO_MEMORY;
+    double bestAngle = 0;
+    if (!tried || !zxMakeGray(screen, screenWidth, area, &gray) || !zxAddTotals(&gray)) goto done;
+    found = 0;
+    // 36 rough angles, then 2 steps of halving around the best.
+    for (int step = 0; step < 40; step++) {
+        double angle = step < 36 ? step * 10 : bestAngle + (step % 2 ? -1 : 1) * (step < 38 ? 5 : 2.5);
+        if (step >= 36 && *bestScore < threshold - 0.3f) break;
+        int side = 0;
+        uint8_t *turned = zxTurnedMiddle(image, imageWidth, imageHeight, angle, &side);
+        if (!turned) break;
+        float best = 0;
+        int count = zxFindOneSize(screen, screenWidth, area, &gray, turned, side, side, threshold, limit, tried, &best);
+        free(turned);
+        if (count == ZX_SEARCH_NO_MEMORY || count == ZX_SEARCH_FLAT_IMAGE) {
+            found = count;
+            break;
+        }
+        if (best <= *bestScore) continue;
+        *bestScore = best;
+        bestAngle = angle;
+        for (int i = 0; i < count; i++) {
+            // From the middle part back to the whole image.
+            hits[i] = tried[i];
+            hits[i].x += side / 2 - imageWidth / 2;
+            hits[i].y += side / 2 - imageHeight / 2;
+            hits[i].width = imageWidth;
+            hits[i].height = imageHeight;
+            hits[i].angle = (float)fmod(angle + 360, 360);
+        }
+        if (count > 0) found = count;
+    }
+done:
+    free(tried);
+    zxFreeGray(&gray);
+    return found;
 }
 
 // Fills `hits`, best first, and returns how many there are. `hits` needs room

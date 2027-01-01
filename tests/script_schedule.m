@@ -29,16 +29,19 @@ int main(int argc, const char **argv) {
         calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
         calendar.timeZone = [NSTimeZone timeZoneWithName:@"America/New_York"];
 
-        NSDictionary *daily = @{ @"kind": @"daily", @"minutes": @510 };
+        NSDictionary *daily = @{ @"kind": @"daily", @"minutes": @[@510] };
         next(daily, @"2026-06-10 08:29:59", @"2026-06-10 08:30:00");
         next(daily, @"2026-06-10 08:30:00", @"2026-06-11 08:30:00");
-        next(@{ @"kind": @"daily", @"minutes": @0 }, @"2026-12-31 12:00:00", @"2027-01-01 00:00:00");
+        next(@{ @"kind": @"daily", @"minutes": @[@0] }, @"2026-12-31 12:00:00", @"2027-01-01 00:00:00");
+        NSDictionary *twice = @{ @"kind": @"daily", @"minutes": @[@1200, @510, @510, @-5, @"x"] };
+        next(twice, @"2026-06-10 09:00:00", @"2026-06-10 20:00:00");
+        next(twice, @"2026-06-10 20:00:00", @"2026-06-11 08:30:00");
         // 2026-06-10 is a Wednesday.
-        next(@{ @"kind": @"daily", @"minutes": @510, @"days": @[@2, @4] }, @"2026-06-10 09:00:00", @"2026-06-15 08:30:00");
-        next(@{ @"kind": @"daily", @"minutes": @510, @"days": @[@2, @4] }, @"2026-06-10 07:00:00", @"2026-06-10 08:30:00");
-        next(@{ @"kind": @"daily", @"minutes": @510, @"days": @[@9, @"x"] }, @"2026-06-10 09:00:00", @"2026-06-11 08:30:00");
+        next(@{ @"kind": @"daily", @"minutes": @[@510], @"days": @[@2, @4] }, @"2026-06-10 09:00:00", @"2026-06-15 08:30:00");
+        next(@{ @"kind": @"daily", @"minutes": @[@510], @"days": @[@2, @4] }, @"2026-06-10 07:00:00", @"2026-06-10 08:30:00");
+        next(@{ @"kind": @"daily", @"minutes": @[@510], @"days": @[@9, @"x"] }, @"2026-06-10 09:00:00", @"2026-06-11 08:30:00");
         // 2:30 does not exist on the night the clocks go forward.
-        next(@{ @"kind": @"daily", @"minutes": @150 }, @"2026-03-08 00:00:00", @"2026-03-08 03:00:00");
+        next(@{ @"kind": @"daily", @"minutes": @[@150] }, @"2026-03-08 00:00:00", @"2026-03-08 03:00:00");
         next(daily, @"2026-03-07 09:00:00", @"2026-03-08 08:30:00");
 
         NSDictionary *every = @{ @"kind": @"every", @"seconds": @7200, @"from": at(@"2026-06-10 10:00:00") };
@@ -53,13 +56,13 @@ int main(int argc, const char **argv) {
         next(once, @"2026-06-10 10:00:00", nil);
 
         // Files can be edited by hand.
-        for (NSDictionary *bad in @[@{}, @{ @"kind": @5 }, @{ @"kind": @"daily", @"minutes": @2000 }, @{ @"kind": @"every" },
+        for (NSDictionary *bad in @[@{}, @{ @"kind": @5 }, @{ @"kind": @"daily", @"minutes": @[@2000] }, @{ @"kind": @"every" },
                                     @{ @"kind": @"once", @"date": @"soon" }, @{ @"at_start": @YES }]) next(bad, @"2026-06-10 10:00:00", nil);
 
         assert([ZXScheduleText(every) isEqual:@"Every 2 hours"]);
         assert([ZXScheduleText(@{ @"kind": @"every", @"seconds": @3600 }) isEqual:@"Every hour"]);
         assert([ZXScheduleText(@{ @"kind": @"every", @"seconds": @5400 }) isEqual:@"Every 90 minutes"]);
-        assert([ZXScheduleText(@{ @"kind": @"daily", @"minutes": @510, @"days": @[@2, @3, @4, @5, @6] }) hasPrefix:@"Weekdays at "]);
+        assert([ZXScheduleText(@{ @"kind": @"daily", @"minutes": @[@510], @"days": @[@2, @3, @4, @5, @6] }) hasPrefix:@"Weekdays at "]);
         assert([ZXScheduleText(@{ @"at_start": @YES }) isEqual:@"When the device starts"]);
         assert(ZXScheduleText(@{}) == nil);
 
