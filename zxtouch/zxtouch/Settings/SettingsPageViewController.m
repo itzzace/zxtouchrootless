@@ -23,7 +23,7 @@
 #import "Config.h"
 #import "ConfigManager.h"
 #import "RemoteDashboardServer.h"
-#import "RemoteControlSettings.h"
+#import "../RemoteControlSettings.h"
 
 #define SETTING_CELL_SWITCH 0
 #define SETTING_CELL_ENTRY 1
