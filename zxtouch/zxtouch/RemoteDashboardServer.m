@@ -1,5 +1,6 @@
 #if ZX_DASHBOARD_SPRINGBOARD_SERVER
 #import "../../pccontrol/RemoteDashboardServer.h"
+#include <roothide.h>
 #import <sys/socket.h>
 #import <sys/time.h>
 #import <unistd.h>
@@ -225,7 +226,7 @@ static NSString *ZXDashboardIPAddress(void)
 
 - (NSString *)dashboardHTML
 {
-    NSString *path = @"/var/jb/Applications/zxtouch.app/index.html";
+    NSString *path = jbroot(@"/Applications/zxtouch.app/index.html");
     if (![[NSFileManager defaultManager] fileExistsAtPath:path]) path = nil;
     NSString *html = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
     return html ?: @"<h1>ZXTouch Dashboard is unavailable.</h1>";

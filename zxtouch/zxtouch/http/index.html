@@ -4,240 +4,208 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>ZXTouch Control</title>
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="referrer" content="no-referrer">
+  <title>ZXTouch Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%2230%2041%20113%20113%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20x%3D%2230.0%22%20y%3D%2241.0%22%20width%3D%22113.0%22%20height%3D%22113.0%22%20rx%3D%2225%22/%3E%3C/clipPath%3E%3Cg%20clip-path%3D%22url%28%23c%29%22%3E%3Crect%20x%3D%2230.0%22%20y%3D%2241.0%22%20width%3D%22113.0%22%20height%3D%22113.0%22%20fill%3D%22%23bf0013%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%227.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M37%2087C47%2083%2049%2073%2059%2063C68%2054%2078%2050%2089%2050C107%2050%20121%2062%20127%2078C131%2088%20131%2098%20136%20104%22/%3E%3Cpath%20d%3D%22M38.5%20103C50%2099%2057%2095%2064%2085C72%2074%2082%2066%2095%2064%22/%3E%3Cpath%20d%3D%22M37%20120C53%20117%2067%20108%2080%2094C87%2086%2092%2078%20103%2078C112%2078%20116%2085%20116%2093C116%20108%20103%20120%2092%20127C80%20134.5%2066%20142%2047%20152.5L20%20168%22/%3E%3Cpath%20d%3D%22M39%20137C62%20130%2084%20117%20101%2094%22/%3E%3Cpath%20d%3D%22M122.5%20113C123%20121%20129%20125%20136%20127.5%22/%3E%3Cpath%20d%3D%22M110%20127C114%20136%20121%20141%20131%20145%22/%3E%3Cpath%20d%3D%22M50%20171L66%20161C78%20154%2088%20144%2095%20144C101%20144%20108%20151%20119%20158L138%20171%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
   <style>
     :root {
       color-scheme: dark;
-      --page: #0c0e11;
-      --bar: #111318;
-      --panel: #15181d;
-      --panel-hover: #191d23;
-      --field: #0e1014;
-      --line: #282d35;
-      --line-strong: #3a424d;
-      --text: #f4f6f8;
-      --muted: #929ba7;
-      --muted-strong: #c0c7d0;
-      --blue: #2e8cff;
-      --blue-hover: #4a9cff;
-      --green: #39cb84;
-      --amber: #e9b34f;
-      --red: #ef6565;
-      --red-bg: #713036;
+      --page: #0b0b0c; --panel: #141416; --panel-2: #1b1b1e; --field: #0e0e10;
+      --line: rgba(255,255,255,.09); --line-strong: rgba(255,255,255,.17);
+      --text: #f2f2f3; --muted: #a4a4ac; --dim: #85858e;
+      --accent: #bf0013; --accent-hover: #d40016; --accent-text: #ff5f69;
+      --ok: #48c773; --warn: #f0b64f;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-
-    * { box-sizing: border-box; letter-spacing: 0; }
-    html { min-width: 320px; background: var(--page); }
-    body { margin: 0; min-width: 320px; color: var(--text); background: var(--page); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    button, input, select { font: inherit; }
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--page); scrollbar-color: #333338 var(--page); }
+    body { margin: 0; color: var(--text); background: var(--page); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+    body::before { content: ""; position: fixed; z-index: -1; top: -220px; right: -160px; width: 800px; height: 800px; background: radial-gradient(closest-side, rgba(191,0,19,.2), transparent); pointer-events: none; }
+    button, input, select { font: inherit; color: inherit; }
     button { -webkit-tap-highlight-color: transparent; }
+    svg { display: block; }
     [hidden] { display: none !important; }
+    ::selection { background: var(--accent); color: #fff; }
+    :focus-visible, .dropzone:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
-    .appbar { position: sticky; z-index: 20; top: 0; min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 10px max(18px, calc((100vw - 1180px) / 2)); border-bottom: 1px solid var(--line); background: rgba(17, 19, 24, .97); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-    .brand { min-width: 0; display: flex; align-items: center; gap: 11px; }
-    .brand-mark { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border: 1px solid #2b68a5; border-radius: 8px; color: #b9dcff; background: #132438; font-size: 12px; font-weight: 800; }
-    .brand-title { margin: 0; font-size: 16px; line-height: 1.15; }
-    .brand-subtitle { margin-top: 2px; color: var(--muted); font-size: 11px; }
-    .appbar-actions { display: flex; align-items: center; gap: 8px; }
-    .connection { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted-strong); background: var(--panel); font-size: 12px; white-space: nowrap; }
-    .status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--red); }
-    .status-dot.online { background: var(--green); box-shadow: 0 0 0 3px rgba(57, 203, 132, .13); }
+    .appbar { position: sticky; z-index: 20; top: 0; border-bottom: 1px solid var(--line); background: rgba(11,11,12,.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .appbar-in { max-width: 1180px; min-height: 64px; margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand svg { width: 32px; height: 32px; border-radius: 7.5px; }
+    .brand h1 { margin: 0; font-size: 15.5px; font-weight: 600; letter-spacing: -.01em; }
+    .brand h1 span { color: var(--dim); font-weight: 400; }
+    .tabs { display: flex; gap: 4px; }
+    .tab { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; color: var(--muted); background: transparent; cursor: pointer; font-weight: 500; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--text); background: var(--panel-2); }
+    .appbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+    .connection { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+    .status-dot.online { background: var(--ok); }
 
-    .icon-button, .button { min-height: 34px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text); background: #242a32; cursor: pointer; transition: background .15s ease, border-color .15s ease, opacity .15s ease; }
-    .icon-button:hover, .button:hover { border-color: #505a68; background: #303742; }
-    .icon-button:focus-visible, .button:focus-visible, .tab:focus-visible, input:focus-visible, select:focus-visible, .dropzone:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
-    .icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0; font-size: 18px; }
-    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 11px; white-space: nowrap; }
-    .button.primary { border-color: var(--blue); color: #fff; background: var(--blue); font-weight: 650; }
-    .button.primary:hover { background: var(--blue-hover); }
-    .button.danger { border-color: #9d454b; color: #fff; background: var(--red-bg); }
-    .button.ghost { background: transparent; }
+    .button, .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, transform .12s; }
+    .button { padding: 0 17px; font-size: 13.5px; }
+    .icon-button { width: 38px; padding: 0; }
+    .button:hover, .icon-button:hover { border-color: rgba(255,255,255,.34); }
+    .button:active, .icon-button:active { transform: scale(.97); }
+    .button.primary, .button.danger { border-color: transparent; color: #fff; background: var(--accent); }
+    .button.primary:hover, .button.danger:hover { background: var(--accent-hover); }
     .button[disabled], .icon-button[disabled] { cursor: not-allowed; opacity: .4; }
-    .button-symbol { width: 15px; display: inline-grid; place-items: center; line-height: 1; }
+    .button.danger[disabled] { border-color: var(--line-strong); color: var(--text); background: transparent; }
+    .button svg, .icon-button svg { width: 15px; height: 15px; }
+    .rec { width: 10px; height: 10px; border-radius: 50%; background: #ff3b47; }
 
-    .tabs-shell { position: sticky; z-index: 19; top: 62px; border-bottom: 1px solid var(--line); background: rgba(12, 14, 17, .97); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-    .tabs { width: min(1180px, 100%); height: 48px; display: flex; align-items: stretch; margin: 0 auto; padding: 0 18px; overflow-x: auto; }
-    .tab { position: relative; min-width: 92px; padding: 0 16px; border: 0; color: var(--muted); background: transparent; cursor: pointer; font-weight: 620; }
-    .tab:hover { color: var(--muted-strong); }
-    .tab.active { color: var(--text); }
-    .tab.active::after { position: absolute; right: 15px; bottom: 0; left: 15px; height: 2px; border-radius: 2px 2px 0 0; background: var(--blue); content: ""; }
+    .offline-banner { max-width: 1132px; margin: 20px auto 0; padding: 12px 16px; border: 1px solid rgba(240,182,79,.35); border-radius: 12px; color: #f6d9a4; background: rgba(240,182,79,.08); }
+    main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 48px; align-items: start; }
+    .heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+    .heading h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+    .heading p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+    .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 
-    .offline-banner { width: min(1144px, calc(100% - 36px)); margin: 14px auto 0; padding: 10px 13px; border: 1px solid #66383c; border-radius: 7px; color: #ffd2d2; background: #29171a; }
-    .offline-banner strong { margin-right: 5px; }
-    main { width: min(1180px, 100%); min-height: calc(100vh - 110px); margin: 0 auto; padding: 18px 18px 38px; }
-    .view { min-width: 0; }
-    .view-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 2px 0 14px; }
-    .view-heading h2 { margin: 0; font-size: 19px; }
-    .view-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .rail { position: sticky; top: 96px; }
+    .device { --r: 30px; position: relative; width: 190px; aspect-ratio: 1170 / 2532; margin: 4px auto 24px; padding: 8px; border-radius: var(--r); background: #000; box-shadow: 0 0 0 3.5px #d9121f, 0 0 0 4.5px #6d060e, 0 34px 70px -24px #000; transition: width .3s, aspect-ratio .3s; }
+    .device.wide { width: 264px; }
+    .glass { height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 15px 16px 16px; border-radius: calc(var(--r) - 8px); overflow: hidden; background: radial-gradient(130% 70% at 20% 100%, #7d0913, transparent 62%), radial-gradient(110% 60% at 100% 0, #430910, transparent 70%), #150406; font-size: 12px; }
+    .glass div { display: flex; justify-content: space-between; gap: 8px; color: rgba(255,255,255,.82); font-variant-numeric: tabular-nums; }
+    .glass strong { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+    .glass small { display: block; margin-bottom: 3px; font-size: 12px; color: rgba(255,255,255,.72); }
+    .run-state { margin-bottom: 16px; text-align: center; }
+    .run-state b { display: inline-flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+    .run-state b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+    .rail.running .run-state b::before { background: var(--ok); }
+    .rail.recording .run-state b::before { background: #ff3b47; }
+    .run-state p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-    .panel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-    .panel-head { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--line); }
-    .panel-title h3 { margin: 0; font-size: 14px; }
-    .panel-title p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
-    .panel-tools { display: flex; align-items: center; gap: 8px; }
+    .field-input { min-height: 38px; padding: 0 15px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--field); }
+    .field-input::placeholder { color: var(--dim); }
+    #scriptSearch { width: 190px; } #logFilter { width: 160px; }
+    .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); }
+    .segment { min-height: 30px; padding: 0 13px; border: 0; border-radius: 999px; color: var(--muted); background: transparent; font-size: 13px; cursor: pointer; }
+    .segment.active { color: var(--text); background: #2a2a2e; }
 
-    .commandbar { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-    .run-state { min-width: 0; display: flex; align-items: center; gap: 12px; }
-    .activity-mark { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 7px; color: var(--green); background: #152b22; font-size: 13px; }
-    .run-state-title { font-weight: 680; }
-    .run-state-detail { margin-top: 3px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-    .quick-controls { display: flex; align-items: center; gap: 7px; }
-    .recording-label { margin-right: 4px; color: var(--muted); font-size: 12px; }
-
-    .search { width: 235px; min-height: 35px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text); background: var(--field); }
-    .search::placeholder, .log-filter::placeholder { color: #737d89; }
-    .segmented { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
-    .segment { min-height: 29px; padding: 4px 10px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer; }
-    .segment.active { color: var(--text); background: #2b323c; }
-
-    .script-list { min-height: 320px; max-height: calc(100vh - 310px); overflow: auto; overscroll-behavior: contain; }
-    .script-row { min-height: 58px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 13px; border-bottom: 1px solid var(--line); }
+    .script-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
     .script-row:last-child { border-bottom: 0; }
-    .script-row:hover { background: var(--panel-hover); }
-    .script-type { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #28527a; border-radius: 6px; color: #acd6ff; background: #14263a; font-size: 9px; font-weight: 800; }
-    .script-type.raw { border-color: #67522b; color: #f3cc7d; background: #302616; }
-    .script-copy { min-width: 0; }
-    .script-name { overflow: hidden; font-size: 13px; font-weight: 670; text-overflow: ellipsis; white-space: nowrap; }
-    .script-path { margin-top: 2px; overflow: hidden; color: var(--muted); font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
-    .script-actions { display: flex; align-items: center; gap: 6px; }
-    .empty-state { min-height: 260px; display: grid; place-items: center; padding: 30px; color: var(--muted); text-align: center; }
+    .script-row:hover { background: #18181b; }
+    .script-type { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: #f3b3b7; background: rgba(191,0,19,.2); font: 600 12px var(--mono); }
+    .script-type.raw { color: var(--muted); background: #232327; }
+    .script-name { overflow: hidden; font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .script-path { margin-top: 1px; overflow: hidden; color: var(--dim); font: 12px/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+    .script-actions { display: flex; gap: 8px; }
+    .empty-state { padding: 72px 24px; color: var(--muted); text-align: center; }
 
-    .asset-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(270px, .75fr); gap: 14px; }
-    .asset-form { display: grid; gap: 14px; padding: 16px; }
-    .field { display: grid; gap: 6px; }
-    .field-label { color: var(--muted-strong); font-size: 12px; font-weight: 620; }
-    .field select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text); background: var(--field); }
-    .asset-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-    .dropzone { min-height: 170px; display: grid; place-items: center; padding: 24px; border: 1px dashed #46505d; border-radius: 8px; color: var(--muted); background: var(--field); cursor: pointer; text-align: center; }
-    .dropzone:hover { border-color: var(--blue); background: #101722; }
-    .drop-icon { width: 42px; height: 42px; display: grid; place-items: center; margin: 0 auto 10px; border-radius: 8px; color: #b8dcff; background: #16283c; font-size: 20px; }
-    .drop-title { display: block; color: var(--text); font-weight: 670; }
-    .drop-detail { display: block; margin-top: 4px; font-size: 11px; }
-    .asset-notes { padding: 4px 2px; }
-    .asset-notes h3 { margin: 0 0 10px; font-size: 14px; }
-    .note-row { display: flex; gap: 9px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--muted-strong); font-size: 12px; }
-    .note-row:last-child { border-bottom: 0; }
-    .note-mark { color: var(--green); }
+    .asset-form { display: grid; gap: 18px; padding: 22px; }
+    .field { display: grid; gap: 8px; font-size: 13.5px; font-weight: 600; }
+    .field select { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--field); font-weight: 400; }
+    .asset-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .dropzone { min-height: 190px; display: grid; place-items: center; padding: 24px; border: 1px dashed rgba(255,255,255,.24); border-radius: 12px; background: var(--field); cursor: pointer; text-align: center; }
+    .dropzone:hover { border-color: var(--accent-text); }
+    .dropzone svg { width: 26px; height: 26px; margin: 0 auto 12px; color: var(--accent-text); }
+    .drop-title { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+    .drop-detail { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .fine { margin: 16px 2px 0; color: var(--muted); font-size: 13px; max-width: 62ch; }
 
-    .log-panel .panel-head { min-height: 62px; }
-    .log-tools { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .log-filter { width: 190px; min-height: 34px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text); background: var(--field); }
-    .toggle { height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted-strong); background: var(--field); font-size: 12px; cursor: pointer; }
-    .toggle input { accent-color: var(--blue); }
-    .log-output { height: calc(100vh - 260px); min-height: 360px; margin: 0; overflow: auto; padding: 15px; color: #d5dbe3; background: #090b0e; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 6px; color: var(--muted); font-size: 13.5px; cursor: pointer; }
+    .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+    .log-output { height: calc(100vh - 250px); min-height: 340px; margin: 0; overflow: auto; padding: 18px; color: #d6d6da; font: 12.5px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-    .device-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: 14px; }
-    .data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .data-row { min-height: 78px; padding: 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-    .data-row:nth-child(2n) { border-right: 0; }
-    .data-row:nth-last-child(-n + 2) { border-bottom: 0; }
-    .data-label { margin-bottom: 7px; color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; }
-    .data-value { overflow-wrap: anywhere; color: var(--text); font-size: 14px; font-weight: 670; }
-    .data-value.good { color: var(--green); }
-    .data-value.bad { color: var(--red); }
-    .diagnostics { display: grid; }
-    .diagnostic { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 13px 14px; border-bottom: 1px solid var(--line); }
-    .diagnostic:last-child { border-bottom: 0; }
-    .diagnostic-label { color: var(--muted); font-size: 11px; }
-    .diagnostic-value { overflow-wrap: anywhere; color: var(--muted-strong); font-size: 12px; font-weight: 650; text-align: right; }
+    .data-row { display: flex; justify-content: space-between; gap: 24px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .data-row:last-child { border-bottom: 0; }
+    .data-label { color: var(--muted); }
+    .data-value { min-width: 0; overflow-wrap: anywhere; text-align: right; font-weight: 500; }
+    .data-value.good { color: var(--ok); }
+    .data-value.bad { color: var(--warn); }
 
-    .toast { position: fixed; z-index: 50; right: 18px; bottom: 18px; width: min(390px, calc(100vw - 36px)); padding: 12px 14px; border: 1px solid #44505f; border-left: 3px solid var(--blue); border-radius: 7px; color: var(--text); background: #222832; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
-    .toast.error { border-left-color: var(--red); }
-    .modal-backdrop { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(0, 0, 0, .7); }
-    .modal { width: min(420px, 100%); overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: #1b2027; box-shadow: 0 28px 80px rgba(0, 0, 0, .55); }
-    .modal-body { padding: 18px; }
-    .modal h3 { margin: 0; font-size: 16px; }
-    .modal p { margin: 9px 0 0; color: var(--muted-strong); }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); background: #171a20; }
+    .toast { position: fixed; z-index: 50; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 20px; border: 1px solid var(--line-strong); border-radius: 14px; background: #232327; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+    .toast.error { border-color: rgba(240,182,79,.5); color: #f6d9a4; }
+    .modal-backdrop { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.68); }
+    .modal { width: min(400px, 100%); padding: 24px; border: 1px solid var(--line-strong); border-radius: 18px; background: var(--panel-2); }
+    .modal h3 { margin: 0; font-size: 18px; letter-spacing: -.015em; }
+    .modal p { margin: 8px 0 22px; color: var(--muted); overflow-wrap: anywhere; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-    @media (max-width: 820px) {
-      .asset-layout, .device-layout { grid-template-columns: 1fr; }
-      .asset-notes { padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-      .script-list { max-height: 560px; }
+    @media (max-width: 900px) {
+      .appbar-in { grid-template-columns: 1fr auto; row-gap: 10px; padding: 10px 16px 0; }
+      .tabs { grid-column: 1 / -1; grid-row: 2; padding-bottom: 10px; }
+      .tab { flex: 1; padding: 0 8px; }
+      main { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 20px 16px 40px; }
+      .offline-banner { margin: 16px 16px 0; }
+      .rail { order: -1; position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+      .device { display: none; }
+      .run-state { margin: 0; text-align: left; min-width: 0; }
+      .controls { display: flex; }
+      .log-output { height: 58vh; }
     }
-
-    @media (max-width: 620px) {
-      .appbar { position: static; padding: 10px 12px; }
-      .brand-subtitle, .connection span { display: none; }
-      .tabs-shell { top: 0; }
-      .tabs { padding: 0 5px; }
-      .tab { min-width: 78px; padding: 0 12px; }
-      main { padding: 14px 12px 28px; }
-      .offline-banner { width: calc(100% - 24px); margin-top: 12px; }
-      .view-heading { align-items: flex-start; flex-direction: column; }
-      .commandbar { align-items: stretch; flex-direction: column; gap: 12px; }
-      .quick-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .quick-controls .button { width: 100%; padding-right: 6px; padding-left: 6px; }
-      .recording-label { display: none; }
-      .panel-head { align-items: flex-start; flex-direction: column; }
-      .panel-tools { width: 100%; flex-wrap: wrap; }
-      .search { width: 100%; }
-      .segmented { width: 100%; }
-      .segment { flex: 1; }
-      .script-list { min-height: 300px; max-height: calc(100vh - 370px); }
-      .script-row { grid-template-columns: 34px minmax(0, 1fr); }
-      .script-actions { grid-column: 2; }
-      .log-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-      .log-filter { width: 100%; grid-column: 1 / -1; }
-      .log-tools .button { width: 100%; }
-      .log-output { height: calc(100vh - 390px); min-height: 340px; }
-      .data-grid { grid-template-columns: 1fr; }
-      .data-row, .data-row:nth-child(2n), .data-row:nth-last-child(-n + 2) { border-right: 0; border-bottom: 1px solid var(--line); }
-      .data-row:last-child { border-bottom: 0; }
+    @media (max-width: 560px) {
+      .button, .icon-button, .field-input { min-height: 42px; }
+      .icon-button { width: 42px; }
+      .rail { grid-template-columns: minmax(0, 1fr); }
+      .controls { display: grid; }
+      .tools { width: 100%; }
+      #scriptSearch, #logFilter { width: 100%; font-size: 16px; }
+      .segmented { width: 100%; } .segment { flex: 1; min-height: 36px; }
+      .script-row { gap: 12px; padding: 12px; }
     }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
-  <header class="appbar">
-    <div class="brand"><div class="brand-mark" aria-hidden="true">ZX</div><div><h1 class="brand-title">ZXTouch</h1><div class="brand-subtitle">Control Center</div></div></div>
-    <div class="appbar-actions"><div class="connection"><span class="status-dot" id="serviceDot"></span><span id="connectionText">Connecting</span></div><button class="icon-button" id="refresh" title="Refresh dashboard" aria-label="Refresh dashboard">&#8635;</button></div>
-  </header>
-
-  <nav class="tabs-shell" aria-label="Dashboard views"><div class="tabs" role="tablist"><button class="tab active" role="tab" aria-selected="true" data-view="scripts">Scripts</button><button class="tab" role="tab" aria-selected="false" data-view="assets">Assets</button><button class="tab" role="tab" aria-selected="false" data-view="logs">Logs</button><button class="tab" role="tab" aria-selected="false" data-view="device">Device</button></div></nav>
-  <div class="offline-banner" id="offlineBanner" hidden><strong>ZXTouch service unavailable.</strong> Controls will resume when the local service reconnects.</div>
+  <header class="appbar"><div class="appbar-in">
+    <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="24.5 35 124 124"><rect x="24" y="34" width="125" height="126" fill="#bf0013"/><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M37 87C47 83 49 73 59 63C68 54 78 50 89 50C107 50 121 62 127 78C131 88 131 98 136 104"/><path d="M38.5 103C50 99 57 95 64 85C72 74 82 66 95 64"/><path d="M37 120C53 117 67 108 80 94C87 86 92 78 103 78C112 78 116 85 116 93C116 108 103 120 92 127C80 134.5 66 142 47 152.5L20 168"/><path d="M39 137C62 130 84 117 101 94"/><path d="M122.5 113C123 121 129 125 136 127.5"/><path d="M110 127C114 136 121 141 131 145"/><path d="M50 171L66 161C78 154 88 144 95 144C101 144 108 151 119 158L138 171"/></g></svg><h1>ZXTouch <span>Dashboard</span></h1></div>
+    <nav class="tabs" role="tablist" aria-label="Dashboard views"><button class="tab active" role="tab" aria-selected="true" aria-controls="view-scripts" data-view="scripts">Scripts</button><button class="tab" role="tab" aria-selected="false" aria-controls="view-assets" data-view="assets">Files</button><button class="tab" role="tab" aria-selected="false" aria-controls="view-logs" data-view="logs">Logs</button><button class="tab" role="tab" aria-selected="false" aria-controls="view-device" data-view="device">Device</button></nav>
+    <div class="appbar-actions"><div class="connection"><span class="status-dot" id="serviceDot"></span><span id="connectionText">Connecting</span></div><button class="icon-button" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.500 5.500 0 1 1-1.700-4M13.500 1.800V5h-3.200"/></svg></button></div>
+  </div></header>
+  <div class="offline-banner" id="offlineBanner" role="status" hidden><strong>ZXTouch isn't responding.</strong> The controls come back when it reconnects.</div>
 
   <main>
-    <section class="view" id="view-scripts" role="tabpanel">
-      <div class="commandbar">
-        <div class="run-state"><div class="activity-mark" aria-hidden="true">&#9679;</div><div class="script-copy"><div class="run-state-title" id="activity">Idle</div><div class="run-state-detail" id="lastAction">Ready</div></div></div>
-        <div class="quick-controls"><span class="recording-label" id="recordingState">Recorder idle</span><button class="button" id="recordStart"><span class="button-symbol">&#9679;</span>Record</button><button class="button" id="recordStop"><span class="button-symbol">&#9632;</span>Save</button><button class="button danger" id="stop"><span class="button-symbol">&#9632;</span>Stop</button></div>
-      </div>
-      <section class="panel">
-        <div class="panel-head"><div class="panel-title"><h3>Script Library</h3><p id="scriptSummary">Loading scripts</p></div><div class="panel-tools"><input class="search" id="scriptSearch" type="search" placeholder="Search scripts" aria-label="Search scripts"><div class="segmented" aria-label="Script type filter"><button class="segment active" data-filter="all">All</button><button class="segment" data-filter="py">Python</button><button class="segment" data-filter="raw">Raw</button></div></div></div>
-        <div class="script-list" id="scripts"><div class="empty-state">Loading script library...</div></div>
+    <div>
+      <section class="view" id="view-scripts" role="tabpanel">
+        <div class="heading"><div><h2>Scripts</h2><p id="scriptSummary">Loading</p></div><div class="tools"><input class="field-input" id="scriptSearch" type="search" placeholder="Search" aria-label="Search scripts"><div class="segmented" role="group" aria-label="Script type"><button class="segment active" data-filter="all">All</button><button class="segment" data-filter="py">Python</button><button class="segment" data-filter="raw">Recordings</button></div></div></div>
+        <div class="panel" id="scripts"><div class="empty-state">Loading scripts</div></div>
       </section>
-    </section>
 
-    <section class="view" id="view-assets" role="tabpanel" hidden>
-      <div class="view-heading"><div><h2>Script Assets</h2><p>Add images and support files to a script bundle.</p></div></div>
-      <div class="asset-layout">
-        <section class="panel">
-          <form class="asset-form" id="assetForm">
-            <label class="field"><span class="field-label">Destination script</span><select id="assetScript" name="script"></select></label>
-            <label class="dropzone" for="assetFile"><input class="asset-input" id="assetFile" name="asset" type="file" required><span><span class="drop-icon">&#8593;</span><strong class="drop-title" id="assetFileName">Choose an asset</strong><span class="drop-detail">Tap to browse files, up to 25 MB</span></span></label>
-            <button class="button primary" id="uploadButton" type="submit"><span class="button-symbol">&#8593;</span>Upload asset</button>
-          </form>
-        </section>
-        <aside class="asset-notes"><h3>Upload safeguards</h3><div class="note-row"><span class="note-mark">&#10003;</span><span>Files stay inside the selected script bundle.</span></div><div class="note-row"><span class="note-mark">&#10003;</span><span>Bundle metadata cannot be overwritten.</span></div><div class="note-row"><span class="note-mark">&#10003;</span><span>Uploads larger than 25 MB are rejected.</span></div></aside>
-      </div>
-    </section>
+      <section class="view" id="view-assets" role="tabpanel" hidden>
+        <div class="heading"><div><h2>Files</h2><p>Add an image or another file to a script.</p></div></div>
+        <form class="panel asset-form" id="assetForm">
+          <label class="field">Script<select id="assetScript" name="script"></select></label>
+          <label class="dropzone" for="assetFile"><input class="asset-input" id="assetFile" name="asset" type="file" required><span><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17V4M7.500 9.500 13 4l5.500 5.500M4 17v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></svg><strong class="drop-title" id="assetFileName">Choose a file</strong><span class="drop-detail">Up to 25 MB</span></span></label>
+          <button class="button primary" id="uploadButton" type="submit">Upload</button>
+        </form>
+        <p class="fine">The file is saved inside the script's folder. A file with the same name is replaced, except info.plist.</p>
+      </section>
 
-    <section class="view" id="view-logs" role="tabpanel" hidden>
-      <div class="view-heading"><div><h2>Runtime Logs</h2><p id="logSummary">Waiting for output</p></div></div>
-      <section class="panel log-panel"><div class="panel-head"><div class="panel-title"><h3>Live Output</h3></div><div class="log-tools"><input class="log-filter" id="logFilter" type="search" placeholder="Filter output" aria-label="Filter log output"><label class="toggle"><input id="autoFollow" type="checkbox" checked>Follow</label><button class="button ghost" id="copyLogs">Copy</button><button class="button ghost" id="downloadLogs"><span class="button-symbol">&#8595;</span>Export</button><button class="button danger" id="clearLogs">Clear</button></div></div><pre class="log-output" id="logs">Loading runtime logs...</pre></section>
-    </section>
+      <section class="view" id="view-logs" role="tabpanel" hidden>
+        <div class="heading"><div><h2>Logs</h2><p id="logSummary">Waiting for output</p></div><div class="tools"><input class="field-input" id="logFilter" type="search" placeholder="Filter" aria-label="Filter logs"><label class="toggle"><input id="autoFollow" type="checkbox" checked>Follow</label><button class="button" id="copyLogs">Copy</button><button class="button" id="downloadLogs">Export</button><button class="button" id="clearLogs">Clear</button></div></div>
+        <div class="panel"><pre class="log-output" id="logs" tabindex="0">Loading logs</pre></div>
+      </section>
 
-    <section class="view" id="view-device" role="tabpanel" hidden>
-      <div class="view-heading"><div><h2>Device</h2><p>Live device and service status.</p></div></div>
-      <div class="device-layout">
-        <section class="panel"><div class="panel-head"><div class="panel-title"><h3>Current Status</h3></div></div><div class="data-grid"><div class="data-row"><div class="data-label">Service</div><div class="data-value" id="service">Checking</div></div><div class="data-row"><div class="data-label">Activity</div><div class="data-value" id="deviceActivity">Idle</div></div><div class="data-row"><div class="data-label">Display</div><div class="data-value" id="screen">-</div></div><div class="data-row"><div class="data-label">Orientation</div><div class="data-value" id="orientation">-</div></div><div class="data-row"><div class="data-label">Battery</div><div class="data-value" id="battery">-</div></div><div class="data-row"><div class="data-label">Foreground app</div><div class="data-value" id="foreground">-</div></div></div></section>
-        <section class="panel"><div class="panel-head"><div class="panel-title"><h3>Diagnostics</h3></div></div><div class="diagnostics"><div class="diagnostic"><span class="diagnostic-label">Socket</span><span class="diagnostic-value" id="socketState">Checking</span></div><div class="diagnostic"><span class="diagnostic-label">HTTP port</span><span class="diagnostic-value" id="port">8080</span></div><div class="diagnostic"><span class="diagnostic-label">Scripts indexed</span><span class="diagnostic-value" id="scriptCount">-</span></div><div class="diagnostic"><span class="diagnostic-label">Access</span><span class="diagnostic-value">Private token</span></div><div class="diagnostic"><span class="diagnostic-label">Last error</span><span class="diagnostic-value" id="lastError">None</span></div></div></section>
-      </div>
-    </section>
+      <section class="view" id="view-device" role="tabpanel" hidden>
+        <div class="heading"><div><h2>Device</h2><p>Updates every 3 seconds.</p></div></div>
+        <div class="panel">
+          <div class="data-row"><span class="data-label">ZXTouch</span><span class="data-value" id="service">Checking</span></div>
+          <div class="data-row"><span class="data-label">Activity</span><span class="data-value" id="deviceActivity">Idle</span></div>
+          <div class="data-row"><span class="data-label">App in front</span><span class="data-value" id="foreground">-</span></div>
+          <div class="data-row"><span class="data-label">Screen size</span><span class="data-value" id="screen">-</span></div>
+          <div class="data-row"><span class="data-label">Orientation</span><span class="data-value" id="orientation">-</span></div>
+          <div class="data-row"><span class="data-label">Battery</span><span class="data-value" id="battery">-</span></div>
+          <div class="data-row"><span class="data-label">Scripts</span><span class="data-value" id="scriptCount">-</span></div>
+          <div class="data-row"><span class="data-label">Dashboard port</span><span class="data-value" id="port">8080</span></div>
+          <div class="data-row"><span class="data-label">Last error</span><span class="data-value" id="lastError">None</span></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="rail" id="rail" aria-label="Device status">
+      <div class="device" id="device" aria-hidden="true"><div class="glass"><div><span id="phoneTurn">Portrait</span><span id="phoneBattery">-</span></div><span><small>In front</small><strong id="phoneApp">-</strong></span></div></div>
+      <div class="run-state"><b id="activity">Idle</b><p id="lastAction">Ready</p></div>
+      <div class="controls"><button class="button" id="recordStart"><span class="rec"></span>Record</button><button class="button primary" id="recordStop" hidden>Save</button><button class="button danger" id="stop"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="2"/></svg>Stop</button></div>
+    </aside>
   </main>
 
   <div class="toast" id="toast" role="status" hidden></div>
-  <div class="modal-backdrop" id="confirmModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage"><div class="modal-body"><h3 id="confirmTitle">Confirm action</h3><p id="confirmMessage"></p></div><div class="modal-actions"><button class="button ghost" id="confirmCancel">Cancel</button><button class="button primary" id="confirmAccept">Continue</button></div></div></div>
+  <div class="modal-backdrop" id="confirmModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage"><h3 id="confirmTitle">Confirm</h3><p id="confirmMessage"></p><div class="modal-actions"><button class="button" id="confirmCancel">Cancel</button><button class="button primary" id="confirmAccept">Continue</button></div></div></div>
 
   <script>
     const token = new URLSearchParams(location.search).get('token') || '';
@@ -250,8 +218,8 @@
     function showToast(message, error = false) { elements.toast.textContent = message; elements.toast.className = `toast${error ? ' error' : ''}`; elements.toast.hidden = false; clearTimeout(showToast.timer); showToast.timer = setTimeout(() => { elements.toast.hidden = true; }, 4200); }
     async function api(path, options = {}) { const response = await fetch(query(path), options); let payload; try { payload = await response.json(); } catch (_) { throw new Error(`Dashboard returned HTTP ${response.status}.`); } if (!response.ok || !payload.ok) throw new Error(payload.error || payload.result || 'Request failed.'); return payload; }
 
-    function ask(title, message, actionLabel = 'Continue', danger = false) { if (state.confirming) state.confirming(false); elements.confirmTitle.textContent = title; elements.confirmMessage.textContent = message; elements.confirmAccept.textContent = actionLabel; elements.confirmAccept.className = `button ${danger ? 'danger' : 'primary'}`; elements.confirmModal.hidden = false; return new Promise(resolve => { state.confirming = resolve; }); }
-    function closeConfirmation(result) { elements.confirmModal.hidden = true; const resolve = state.confirming; state.confirming = null; if (resolve) resolve(result); }
+    function ask(title, message, actionLabel = 'Continue', danger = false) { if (state.confirming) state.confirming(false); elements.confirmTitle.textContent = title; elements.confirmMessage.textContent = message; elements.confirmAccept.textContent = actionLabel; elements.confirmAccept.className = `button ${danger ? 'danger' : 'primary'}`; elements.confirmModal.hidden = false; state.opener = document.activeElement; elements.confirmCancel.focus(); return new Promise(resolve => { state.confirming = resolve; }); }
+    function closeConfirmation(result) { elements.confirmModal.hidden = true; const resolve = state.confirming; state.confirming = null; if (state.opener) state.opener.focus(); if (resolve) resolve(result); }
     function setButtonBusy(button, busy, busyText) { if (!button.dataset.label) button.dataset.label = button.innerHTML; button.dataset.busy = busy ? '1' : '0'; button.disabled = busy; button.innerHTML = busy ? busyText : button.dataset.label; }
     function scriptType(script) { return script.type === 'raw' ? 'raw' : 'py'; }
 
@@ -265,9 +233,9 @@
     function renderScripts() {
       const search = elements.scriptSearch.value.trim().toLowerCase();
       const visible = state.scripts.filter(script => (state.scriptFilter === 'all' || scriptType(script) === state.scriptFilter) && `${script.name} ${script.path} ${script.entry}`.toLowerCase().includes(search));
-      elements.scriptSummary.textContent = `${visible.length} of ${state.scripts.length} scripts`;
-      if (!visible.length) { elements.scripts.innerHTML = '<div class="empty-state">No scripts match this view.</div>'; return; }
-      elements.scripts.innerHTML = visible.map(script => { const type = scriptType(script); const encodedPath = encodeURIComponent(script.path); const encodedName = encodeURIComponent(script.name); return `<article class="script-row"><div class="script-type ${type === 'raw' ? 'raw' : ''}">${type === 'raw' ? 'RAW' : 'PY'}</div><div class="script-copy"><div class="script-name">${escapeHTML(script.name)}</div><div class="script-path">${escapeHTML(script.entry || script.path)}</div></div><div class="script-actions"><button class="button primary run-script" data-path="${encodedPath}" data-name="${encodedName}"><span class="button-symbol">&#9654;</span>Run</button><button class="icon-button download-script" data-path="${encodedPath}" title="Download script" aria-label="Download ${escapeHTML(script.name)}">&#8595;</button></div></article>`; }).join('');
+      elements.scriptSummary.textContent = `${visible.length === state.scripts.length ? '' : `${visible.length} of `}${state.scripts.length} script${state.scripts.length === 1 ? '' : 's'}`;
+      if (!visible.length) { elements.scripts.innerHTML = `<div class="empty-state">${state.scripts.length ? 'No scripts match.' : 'No scripts yet. Record one, or add one in the app.'}</div>`; return; }
+      elements.scripts.innerHTML = visible.map(script => { const type = scriptType(script); const encodedPath = encodeURIComponent(script.path); const encodedName = encodeURIComponent(script.name); return `<article class="script-row"><div class="script-type ${type === 'raw' ? 'raw' : ''}">${type === 'raw' ? 'rec' : 'py'}</div><div class="script-copy"><div class="script-name">${escapeHTML(script.name)}</div><div class="script-path">${escapeHTML(script.entry || script.path)}</div></div><div class="script-actions"><button class="button run-script" data-path="${encodedPath}" data-name="${encodedName}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.800v10.400a.6.6 0 0 0 .9.5l8.300-5.200a.6.6 0 0 0 0-1L5.400 2.300a.6.6 0 0 0-.9.500z"/></svg>Run</button><button class="icon-button download-script" data-path="${encodedPath}" title="Download script" aria-label="Download ${escapeHTML(script.name)}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.500 6.800 8 10.300l3.500-3.500M2.800 13.500h10.400"/></svg></button></div></article>`; }).join('');
       elements.scripts.querySelectorAll('.run-script').forEach(button => button.addEventListener('click', () => confirmRun(button)));
       elements.scripts.querySelectorAll('.download-script').forEach(button => button.addEventListener('click', () => { location.href = query(`/api/download?path=${encodeURIComponent(decodeURIComponent(button.dataset.path))}`); }));
       if (state.status) renderStatus(state.status);
@@ -283,29 +251,34 @@
       const activity = status.recording ? 'Recording' : (status.scriptPlaying ? 'Script running' : 'Idle');
       elements.service.textContent = online ? 'Online' : 'Unavailable'; elements.service.className = `data-value ${online ? 'good' : 'bad'}`;
       elements.serviceDot.classList.toggle('online', online); elements.connectionText.textContent = online ? 'Connected' : 'Offline'; elements.offlineBanner.hidden = online;
-      elements.activity.textContent = activity; elements.deviceActivity.textContent = activity; elements.screen.textContent = status.screen.width && status.screen.height ? `${Math.round(Number(status.screen.width))} x ${Math.round(Number(status.screen.height))}` : '-'; elements.orientation.textContent = orientation ? `${orientation} / ${orientationNames[orientation] || 'Unknown'}` : '-'; elements.battery.textContent = Number.isFinite(battery) ? `${Math.round(battery)}%` : '-'; elements.foreground.textContent = status.foregroundApp || '-';
-      elements.lastAction.textContent = status.lastAction || 'Ready'; elements.recordingState.textContent = status.recording ? 'Recording now' : 'Recorder idle'; elements.socketState.textContent = online ? 'Connected' : 'Offline'; elements.port.textContent = status.port || '8080'; elements.scriptCount.textContent = status.scriptCount ?? state.scripts.length; elements.lastError.textContent = status.lastError || 'None';
+      elements.activity.textContent = activity; elements.deviceActivity.textContent = activity; elements.screen.textContent = status.screen.width && status.screen.height ? `${Math.round(Number(status.screen.width))} × ${Math.round(Number(status.screen.height))}` : '-'; elements.orientation.textContent = orientation ? (orientationNames[orientation] || `Unknown (${orientation})`) : '-'; elements.battery.textContent = Number.isFinite(battery) ? `${Math.round(battery)}%` : '-'; elements.foreground.textContent = status.foregroundApp || '-';
+      elements.lastAction.textContent = status.lastAction || 'Ready'; elements.port.textContent = status.port || '8080'; elements.scriptCount.textContent = status.scriptCount ?? state.scripts.length; elements.lastError.textContent = status.lastError || 'None';
+      const width = Number(status.screen.width), height = Number(status.screen.height);
+      if (width > 0 && height > 0) { elements.device.style.aspectRatio = `${width} / ${height}`; elements.device.classList.toggle('wide', width > height); }
+      elements.phoneTurn.textContent = /^Landscape/.test(orientationNames[orientation] || '') ? 'Landscape' : 'Portrait'; elements.phoneBattery.textContent = elements.battery.textContent; elements.phoneApp.textContent = (status.foregroundApp || 'Home Screen').replace(/\./g, '.\u200b');
+      elements.rail.classList.toggle('recording', Boolean(status.recording)); elements.rail.classList.toggle('running', Boolean(status.scriptPlaying && !status.recording));
+      elements.recordStart.hidden = Boolean(status.recording); elements.recordStop.hidden = !status.recording;
       elements.stop.disabled = !online || !status.scriptPlaying; elements.recordStart.disabled = !online || status.recording; elements.recordStop.disabled = !online || !status.recording;
       elements.scripts.querySelectorAll('.run-script').forEach(button => { if (button.dataset.busy !== '1') button.disabled = !online; });
     }
 
     async function loadStatus() { const payload = await api('/api/status'); renderStatus(payload.status); }
-    function renderLogs() { const filter = elements.logFilter.value.trim().toLowerCase(); const lines = state.rawLogs ? state.rawLogs.split(/\r?\n/) : []; const visible = filter ? lines.filter(line => line.toLowerCase().includes(filter)) : lines; const stick = elements.autoFollow.checked || elements.logs.scrollTop + elements.logs.clientHeight >= elements.logs.scrollHeight - 16; elements.logs.textContent = visible.join('\n') || 'No runtime log output yet.'; elements.logSummary.textContent = `${visible.length} visible line${visible.length === 1 ? '' : 's'}`; if (stick) elements.logs.scrollTop = elements.logs.scrollHeight; }
+    function renderLogs() { const filter = elements.logFilter.value.trim().toLowerCase(); const lines = state.rawLogs ? state.rawLogs.split(/\r?\n/) : []; const visible = filter ? lines.filter(line => line.toLowerCase().includes(filter)) : lines; const stick = elements.autoFollow.checked || elements.logs.scrollTop + elements.logs.clientHeight >= elements.logs.scrollHeight - 16; elements.logs.textContent = visible.join('\n') || 'No output yet.'; elements.logSummary.textContent = `${visible.length} line${visible.length === 1 ? '' : 's'}`; if (stick) elements.logs.scrollTop = elements.logs.scrollHeight; }
     async function loadLogs() { const payload = await api('/api/logs'); state.rawLogs = payload.logs || ''; renderLogs(); }
 
     async function confirmRun(button) { const name = decodeURIComponent(button.dataset.name); if (!await ask('Run script?', `${name} will start immediately.`, 'Run script')) return; setButtonBusy(button, true, 'Starting...'); try { await api('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: decodeURIComponent(button.dataset.path) }) }); showToast(`${name} started.`); await loadStatus(); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(button, false); } }
     async function stopScript() { if (!await ask('Stop active script?', 'The current script will stop immediately.', 'Stop script', true)) return; setButtonBusy(elements.stop, true, 'Stopping...'); try { await api('/api/stop', { method: 'POST' }); showToast('Stop requested.'); await loadStatus(); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(elements.stop, false); if (state.status) renderStatus(state.status); } }
     async function changeRecording(start) { const title = start ? 'Start touch recording?' : 'Stop and save recording?'; const message = start ? 'ZXTouch will record touch input until you stop it.' : 'The current recording will be saved to your script library.'; if (!await ask(title, message, start ? 'Start recording' : 'Stop and save', !start)) return; const button = start ? elements.recordStart : elements.recordStop; setButtonBusy(button, true, start ? 'Starting...' : 'Saving...'); try { await api(start ? '/api/record/start' : '/api/record/stop', { method: 'POST' }); showToast(start ? 'Recording started.' : 'Recording saved.'); await Promise.all([loadStatus(), start ? Promise.resolve() : loadScripts()]); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(button, false); if (state.status) renderStatus(state.status); } }
 
-    async function uploadAsset(event) { event.preventDefault(); const file = elements.assetFile.files[0]; const scriptName = elements.assetScript.options[elements.assetScript.selectedIndex]?.textContent || 'selected script'; if (!file) { showToast('Choose an asset file first.', true); return; } if (file.size > 25 * 1024 * 1024) { showToast('Assets must be 25 MB or smaller.', true); return; } if (file.name.toLowerCase() === 'info.plist') { showToast('info.plist cannot be overwritten.', true); return; } if (!await ask('Upload asset?', `${file.name} will be added to ${scriptName}.`, 'Upload asset')) return; setButtonBusy(elements.uploadButton, true, 'Uploading...'); try { const payload = await api('/api/assets', { method: 'POST', body: new FormData(event.currentTarget) }); showToast(`${payload.file} uploaded.`); elements.assetFile.value = ''; elements.assetFileName.textContent = 'Choose an asset'; await loadStatus(); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(elements.uploadButton, false); } }
+    async function uploadAsset(event) { event.preventDefault(); const file = elements.assetFile.files[0]; const scriptName = elements.assetScript.options[elements.assetScript.selectedIndex]?.textContent || 'selected script'; if (!file) { showToast('Choose a file first.', true); return; } if (file.size > 25 * 1024 * 1024) { showToast('Files must be 25 MB or smaller.', true); return; } if (file.name.toLowerCase() === 'info.plist') { showToast('info.plist cannot be overwritten.', true); return; } if (!await ask('Upload file?', `${file.name} will be added to ${scriptName}.`, 'Upload')) return; setButtonBusy(elements.uploadButton, true, 'Uploading...'); try { const payload = await api('/api/assets', { method: 'POST', body: new FormData(elements.assetForm) }); showToast(`${payload.file} uploaded.`); elements.assetFile.value = ''; elements.assetFileName.textContent = 'Choose a file'; await loadStatus(); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(elements.uploadButton, false); } }
     function copyText(text) { if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text); const area = document.createElement('textarea'); area.value = text; area.style.position = 'fixed'; area.style.opacity = '0'; document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove(); return Promise.resolve(); }
-    async function clearLogs() { if (!await ask('Clear runtime logs?', 'This removes the current log output from the device.', 'Clear logs', true)) return; try { await api('/api/logs/clear', { method: 'POST' }); state.rawLogs = ''; renderLogs(); showToast('Runtime logs cleared.'); await loadStatus(); } catch (error) { showToast(error.message, true); } }
-    async function refreshAll() { setButtonBusy(elements.refresh, true, '&#8230;'); try { await Promise.all([loadScripts(), loadStatus(), loadLogs()]); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(elements.refresh, false); } }
+    async function clearLogs() { if (!await ask('Clear logs?', 'This deletes the current log on the device.', 'Clear logs', true)) return; try { await api('/api/logs/clear', { method: 'POST' }); state.rawLogs = ''; renderLogs(); showToast('Logs cleared.'); await loadStatus(); } catch (error) { showToast(error.message, true); } }
+    async function refreshAll() { setButtonBusy(elements.refresh, true, elements.refresh.innerHTML); try { await Promise.all([loadScripts(), loadStatus(), loadLogs()]); } catch (error) { showToast(error.message, true); } finally { setButtonBusy(elements.refresh, false); } }
 
     elements.confirmCancel.addEventListener('click', () => closeConfirmation(false)); elements.confirmAccept.addEventListener('click', () => closeConfirmation(true)); elements.confirmModal.addEventListener('click', event => { if (event.target === elements.confirmModal) closeConfirmation(false); }); document.addEventListener('keydown', event => { if (event.key === 'Escape' && !elements.confirmModal.hidden) closeConfirmation(false); });
-    elements.refresh.addEventListener('click', refreshAll); elements.stop.addEventListener('click', stopScript); elements.recordStart.addEventListener('click', () => changeRecording(true)); elements.recordStop.addEventListener('click', () => changeRecording(false)); elements.assetForm.addEventListener('submit', uploadAsset); elements.assetFile.addEventListener('change', () => { elements.assetFileName.textContent = elements.assetFile.files[0]?.name || 'Choose an asset'; }); elements.scriptSearch.addEventListener('input', renderScripts); elements.logFilter.addEventListener('input', renderLogs);
+    elements.refresh.addEventListener('click', refreshAll); elements.stop.addEventListener('click', stopScript); elements.recordStart.addEventListener('click', () => changeRecording(true)); elements.recordStop.addEventListener('click', () => changeRecording(false)); elements.assetForm.addEventListener('submit', uploadAsset); elements.assetFile.addEventListener('change', () => { elements.assetFileName.textContent = elements.assetFile.files[0]?.name || 'Choose a file'; }); elements.scriptSearch.addEventListener('input', renderScripts); elements.logFilter.addEventListener('input', renderLogs);
     document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => selectView(tab.dataset.view)));
-    document.querySelectorAll('.segment').forEach(button => button.addEventListener('click', () => { state.scriptFilter = button.dataset.filter; document.querySelectorAll('.segment').forEach(segment => segment.classList.toggle('active', segment === button)); renderScripts(); }));
+    document.querySelectorAll('.segment').forEach(button => button.addEventListener('click', () => { state.scriptFilter = button.dataset.filter; document.querySelectorAll('.segment').forEach(segment => { segment.classList.toggle('active', segment === button); segment.setAttribute('aria-pressed', String(segment === button)); }); renderScripts(); }));
     elements.copyLogs.addEventListener('click', async () => { try { await copyText(state.rawLogs); showToast('Logs copied.'); } catch (_) { showToast('Unable to copy logs.', true); } });
     elements.downloadLogs.addEventListener('click', () => { const url = URL.createObjectURL(new Blob([state.rawLogs], { type: 'text/plain' })); const link = document.createElement('a'); link.href = url; link.download = `zxtouch-logs-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }); elements.clearLogs.addEventListener('click', clearLogs);
 
