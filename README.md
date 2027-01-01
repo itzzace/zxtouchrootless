@@ -1,6 +1,6 @@
 # ZXTouch Rootless
 
-Rootless and roothide port of ZXTouch for iOS 15 to 18, maintained by [Epic0001](https://github.com/Epic0001/zxtouchrootless).
+Rootless and roothide port of ZXTouch for iOS 15 to 18, maintained by [Epic0001](https://github.com/itzzace/zxtouchrootless).
 
 A system-wide touch simulation library for iOS. It simulates touches, plays back recordings, and runs automation scripts without injecting into any app process.
 
@@ -64,7 +64,7 @@ Roothide and Serotonin:
 
 From GitHub releases:
 
-1. Download the latest `.deb` from [Releases](https://github.com/Epic0001/zxtouchrootless/releases). Use `*_rootless.deb` for Dopamine and NathanLR, or `*_roothide.deb` for Roothide and Serotonin.
+1. Download the latest `.deb` from [Releases](https://github.com/itzzace/zxtouchrootless/releases). Use `*_rootless.deb` for Dopamine and NathanLR, or `*_roothide.deb` for Roothide and Serotonin.
 2. Install it with Filza, or over SSH:
 
 ```sh
@@ -73,7 +73,7 @@ dpkg -i <file>.deb && killall -9 SpringBoard
 
 From GitHub Actions, for the latest build:
 
-1. Open [Actions](https://github.com/Epic0001/zxtouchrootless/actions)
+1. Open [Actions](https://github.com/itzzace/zxtouchrootless/actions)
 2. Open the most recent successful run
 3. Download the `ZXTouch-rootless-deb` or `ZXTouch-roothide-deb` artifact
 

@@ -567,7 +567,7 @@ static UIImage *ZXSettingsSymbol(NSString *name) {
 - (void)handleCreditsTap:(TableViewCellWithEntry*)cell {
     // Show a brief about alert
     [Util showAlertBoxWithOneOption:self title:@"ZXTouch Rootless"
-        message:@"iOS 16 Rootless (Dopamine) port by Epic0001\nhttps://github.com/Epic0001/zxtouchrootless"
+        message:@"iOS 16 Rootless (Dopamine) port by Epic0001\nhttps://github.com/itzzace/zxtouchrootless"
         buttonString:@"OK"];
 }
 
