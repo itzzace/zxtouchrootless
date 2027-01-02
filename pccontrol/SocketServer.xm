@@ -358,13 +358,11 @@ void socketServer(void)
 
         if (!address || CFSocketSetAddress(_socket, address) != kCFSocketSuccess) {
             NSLog(@"### com.zjx.springboard: failed to bind socket on port %d", PORT);
-            [@"socket-bind-failed" writeToFile:@"/var/mobile/d_sockfail.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
             if (address) CFRelease(address);
             CFRelease(_socket);
             return;
         }
         CFRelease(address);
-        [@"socket-bound-ok" writeToFile:@"/var/mobile/d_sockbound.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
         socketConnectionsByReadStream = [[NSMutableDictionary alloc] init];
         os_unfair_lock_lock(&gSocketRegistryLock);

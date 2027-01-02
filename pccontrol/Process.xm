@@ -7,7 +7,7 @@ static void* sbServices = dlopen("/System/Library/PrivateFrameworks/SpringBoardS
 
 int switchProcessForegroundFromRawData(UInt8 *eventData)
 {
-    return bringAppForeground([NSString stringWithFormat:@"%s", eventData]);
+    return bringAppForeground(([NSString stringWithUTF8String:(const char *)eventData] ?: @""));
 }
 
 int bringAppForeground(NSString *appIdentifier)

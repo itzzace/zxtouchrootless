@@ -109,6 +109,13 @@ static void testTurnedImages(void) {
     }
     clearScreen();
     assert(zxFindTurnedImage(screen, W, H, everywhere, big, BIG, BIG, 0.8f, 5, hits, &best) == 0);
+    // A frame: plenty to see, but not in the middle.
+    for (int i = 0; i < BIG * BIG; i++) {
+        int x = i % BIG, y = i / BIG;
+        bool edge = x < 6 || y < 6 || x >= BIG - 6 || y >= BIG - 6;
+        set(big, BIG, x, y, edge ? 250 : 40, edge ? 250 : 40, edge ? 250 : 40);
+    }
+    assert(zxFindTurnedImage(screen, W, H, everywhere, big, BIG, BIG, 0.8f, 5, hits, &best) == ZX_SEARCH_FLAT_MIDDLE);
     assert(zxFindTurnedImage(screen, W, H, everywhere, big, 9, 9, 0.8f, 5, hits, &best) <= 0);
 }
 

@@ -5,6 +5,8 @@
 static NSString *gPath;
 #define ZX_SCHEDULE_PATH gPath
 #import "../zxtouch/zxtouch/ScriptSchedule.h"
+#define ZX_PLAY_SETTINGS_PATH [gPath stringByAppendingString:@".play"]
+#import "../zxtouch/zxtouch/PlaySettingsStore.h"
 
 static NSCalendar *calendar;
 
@@ -74,6 +76,13 @@ int main(int argc, const char **argv) {
         ZXScheduleMove(@"/s/Old games/", nil);
         assert(ZXScheduleRead().count == 1);
         assert(ZXScheduleSet(@"/s/Games2.bdl", nil) && ZXScheduleRead().count == 0);
+
+        NSDictionary *twice50 = @{ @"repeat_times": @"49" };
+        [@{ @"individual_configs": @{ @"/s/Games/A.bdl": twice50, @"/s/Games2.bdl": @{} }, @"panel_options": @{ @"/s//Games/A.bdl/": twice50 }, @"other": @1 } writeToFile:ZX_PLAY_SETTINGS_PATH atomically:YES];
+        ZXPlaySettingsMove(@"/s/Games/", @"/s/Old");
+        NSDictionary *settings = [NSDictionary dictionaryWithContentsOfFile:ZX_PLAY_SETTINGS_PATH];
+        assert([settings[@"individual_configs"] isEqual:(@{ @"/s/Old/A.bdl": twice50, @"/s/Games2.bdl": @{} })]);
+        assert([settings[@"panel_options"] isEqual:(@{ @"/s/Old/A.bdl": twice50 })] && [settings[@"other"] isEqual:@1]);
         puts("ok");
     }
     return 0;

@@ -44,7 +44,12 @@ static const double kAutoStartPause = 120;
 
 - (void)start {
     static int token;
-    notify_register_dispatch(ZX_SCHEDULE_CHANGED, &token, _queue, ^(int token) { [self setTimer]; });
+    notify_register_dispatch(ZX_SCHEDULE_CHANGED, &token, _queue, ^(int token) {
+        // A time that was already over when it was chosen waits for the next one.
+        NSDate *recent = [NSDate dateWithTimeIntervalSinceNow:-2];
+        if ([self->_checked compare:recent] == NSOrderedAscending) self->_checked = recent;
+        [self setTimer];
+    });
     for (NSNotificationName name in @[NSSystemClockDidChangeNotification, NSSystemTimeZoneDidChangeNotification]) {
         [[NSNotificationCenter defaultCenter] addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) { [self check]; }];
     }
@@ -106,8 +111,10 @@ static const double kAutoStartPause = 120;
     dispatch_async(_queue, ^{
         NSDate *now = [NSDate date];
         NSMutableDictionary *schedule = ZXScheduleRead();
-        NSMutableArray *finished = [NSMutableArray array];
-        if ([self->_checked compare:now] == NSOrderedDescending) self->_checked = now;     // the clock was set back
+        NSMutableArray *finished = [NSMutableArray array], *ready = [NSMutableArray array];
+        // A small step back is only the clock being corrected. Following it would
+        // run a script that has just run again.
+        if ([self->_checked timeIntervalSinceDate:now] > kLatestRun) self->_checked = now;
         [schedule enumerateKeysAndObjectsUsingBlock:^(NSString *path, NSDictionary *entry, BOOL *stop) {
             NSDate *due = ZXScheduleNext(entry, self->_checked, [NSCalendar currentCalendar]);
             if (!due || [due compare:now] == NSOrderedDescending) return;
@@ -116,12 +123,12 @@ static const double kAutoStartPause = 120;
                  later = ZXScheduleNext(entry, later, [NSCalendar currentCalendar])) due = later;
             if ([entry[@"kind"] isEqual:@"once"]) [finished addObject:path];
             if ([now timeIntervalSinceDate:due] <= kLatestRun) {
-                [self enqueue:path];
+                [ready addObject:path];
             } else {
                 zxAppendRuntimeLog([NSString stringWithFormat:@"ZXTouch: skipped the scheduled run of %@, because the device was off at that time.", path.lastPathComponent]);
             }
         }];
-        self->_checked = now;
+        self->_checked = [self->_checked laterDate:now];
         if (finished.count) {
             for (NSString *path in finished) {
                 if ([schedule[path][@"at_start"] boolValue]) schedule[path] = @{ @"at_start": @YES };
@@ -129,6 +136,8 @@ static const double kAutoStartPause = 120;
             }
             ZXScheduleWrite(schedule);
         }
+        // Only now, because starting one can change the schedule too.
+        for (NSString *path in ready) [self enqueue:path];
         [self setTimer];
         [self runNext];
     });
@@ -164,6 +173,13 @@ static const double kAutoStartPause = 120;
         return;
     }
     [_waiting removeObjectAtIndex:0];
+
+    if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        zxAppendRuntimeLog([NSString stringWithFormat:@"ZXTouch: %@ was scheduled, but it is not there anymore. Removed its schedule.", path.lastPathComponent]);
+        ZXScheduleSet(path, nil);
+        again(0);
+        return;
+    }
 
     NSString *problem = zxUnlockDevice(nil);
     NSString *entry = [NSDictionary dictionaryWithContentsOfFile:[path stringByAppendingPathComponent:@"info.plist"]][@"Entry"];

@@ -282,10 +282,12 @@ static NSString *showForm(NSString *encoded, NSError **error) {
         UIWindowScene *scene = formScene();
         window = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
         window.windowLevel = UIWindowLevelAlert + 4;
-        window.rootViewController = [[ZXFormViewController alloc] initWithForm:form answers:last done:^(NSDictionary *given) {
+        ZXFormViewController *controller = [[ZXFormViewController alloc] initWithForm:form answers:last done:^(NSDictionary *given) {
             answers = given;
             dispatch_semaphore_signal(done);
         }];
+        controller.orientation = (UIInterfaceOrientation)[Screen getScreenOrientation];
+        window.rootViewController = controller;
         [window makeKeyAndVisible];
     });
     if (!window) {

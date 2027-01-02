@@ -11,6 +11,8 @@
 //   choice   options are strings, value is the one that is picked
 // Values that were given before, by name, replace the ones in the form.
 @interface ZXFormViewController : UIViewController
+// The way the app in front is turned. Unknown means upright.
+@property (nonatomic, assign) UIInterfaceOrientation orientation;
 // done gets the answers by name, or nil when it was cancelled. Called once.
 - (instancetype)initWithForm:(NSDictionary *)form answers:(NSDictionary *)answers done:(void (^)(NSDictionary *answers))done;
 @end

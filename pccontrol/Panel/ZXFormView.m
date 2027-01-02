@@ -1,4 +1,5 @@
 #import "ZXFormView.h"
+#import "ZXPanelWindow.h"
 
 static UIColor *formRed(void) { return [UIColor colorWithRed:0.75 green:0 blue:0.07 alpha:1]; }
 
@@ -13,9 +14,9 @@ static NSString *textOf(id value) { return [value isKindOfClass:[NSString class]
     NSMutableDictionary *_values;
     void (^_done)(NSDictionary *);
     NSMutableDictionary<NSString *, UITextField *> *_fields;
-    UIView *_card;
+    UIView *_stage, *_card;    // the stage is the screen, turned like the app in front
     UIScrollView *_scroll;
-    NSLayoutConstraint *_bottom;
+    NSLayoutConstraint *_top, *_bottom;
 }
 
 - (instancetype)initWithForm:(NSDictionary *)form answers:(NSDictionary *)answers done:(void (^)(NSDictionary *))done
@@ -83,6 +84,7 @@ static NSString *textOf(id value) { return [value isKindOfClass:[NSString class]
     for (NSDictionary *field in [self questions]) [rows addArrangedSubview:[self rowForField:field]];
 
     _scroll = [[UIScrollView alloc] init];
+    _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _scroll.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     [_scroll addSubview:rows];
     UIButton *cancel = [self buttonWithTitle:@"Cancel" color:[UIColor tertiarySystemFillColor] text:[UIColor labelColor] action:@selector(cancel)];
@@ -92,22 +94,24 @@ static NSString *textOf(id value) { return [value isKindOfClass:[NSString class]
     buttons.distribution = UIStackViewDistributionFillEqually;
 
     for (UIView *view in @[_card, rows, _scroll, buttons]) view.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:_card];
+    _stage = [[UIView alloc] initWithFrame:self.view.bounds];
+    [self.view addSubview:_stage];
+    [_stage addSubview:_card];
     [_card addSubview:_scroll];
     [_card addSubview:buttons];
-    UILayoutGuide *safe = self.view.safeAreaLayoutGuide, *content = _scroll.contentLayoutGuide;
+    UILayoutGuide *content = _scroll.contentLayoutGuide;
     NSLayoutConstraint *fits = [_scroll.heightAnchor constraintEqualToAnchor:content.heightAnchor];
-    fits.priority = UILayoutPriorityDefaultHigh;
-    NSLayoutConstraint *wide = [_card.widthAnchor constraintEqualToAnchor:safe.widthAnchor constant:-32];
+    fits.priority = UILayoutPriorityDefaultHigh - 10;    // scrolls before it squeezes the text
+    NSLayoutConstraint *wide = [_card.widthAnchor constraintEqualToAnchor:_stage.widthAnchor constant:-32];
     wide.priority = UILayoutPriorityDefaultHigh;
-    NSLayoutConstraint *middle = [_card.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor];
+    NSLayoutConstraint *middle = [_card.centerYAnchor constraintEqualToAnchor:_stage.centerYAnchor];
     middle.priority = UILayoutPriorityDefaultLow;
-    _bottom = [_card.bottomAnchor constraintLessThanOrEqualToAnchor:self.view.bottomAnchor constant:-20];
+    _top = [_card.topAnchor constraintGreaterThanOrEqualToAnchor:_stage.topAnchor constant:12];
+    _bottom = [_card.bottomAnchor constraintLessThanOrEqualToAnchor:_stage.bottomAnchor constant:-20];
     [NSLayoutConstraint activateConstraints:@[
-        fits, wide, middle, _bottom,
+        fits, wide, middle, _top, _bottom,
         [_card.widthAnchor constraintLessThanOrEqualToConstant:420],
-        [_card.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
-        [_card.topAnchor constraintGreaterThanOrEqualToAnchor:safe.topAnchor constant:12],
+        [_card.centerXAnchor constraintEqualToAnchor:_stage.centerXAnchor],
         [_scroll.topAnchor constraintEqualToAnchor:_card.topAnchor],
         [_scroll.leadingAnchor constraintEqualToAnchor:_card.leadingAnchor],
         [_scroll.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor],
@@ -123,6 +127,23 @@ static NSString *textOf(id value) { return [value isKindOfClass:[NSString class]
         [buttons.heightAnchor constraintEqualToConstant:48],
     ]];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardMoved:) name:UIKeyboardWillChangeFrameNotification object:nil];
+}
+
+// SpringBoard's own windows don't turn with the app, so the contents do.
+- (BOOL)shouldAutorotate { return NO; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAll; }
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    UIScreen *screen = self.view.window.screen ?: UIScreen.mainScreen;
+    CGSize size = screen.fixedCoordinateSpace.bounds.size;
+    BOOL sideways = UIInterfaceOrientationIsLandscape(self.orientation);
+    _stage.transform = CGAffineTransformIdentity;
+    _stage.bounds = CGRectMake(0, 0, sideways ? size.height : size.width, sideways ? size.width : size.height);
+    _stage.center = CGPointMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds));
+    _stage.transform = CGAffineTransformMakeRotation(ZXPanelAngleForOrientation(self.orientation) - ZXPanelAngleBetween(self.view, screen.fixedCoordinateSpace));
+    _top.constant = sideways ? 12 : MAX(self.view.safeAreaInsets.top, 20) + 8;
 }
 
 - (UIButton *)buttonWithTitle:(NSString *)title color:(UIColor *)color text:(UIColor *)text action:(SEL)action
@@ -249,8 +270,10 @@ static NSString *textOf(id value) { return [value isKindOfClass:[NSString class]
 
 - (void)keyboardMoved:(NSNotification *)note
 {
-    CGRect keyboard = [self.view convertRect:[note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue] fromView:nil];
-    CGFloat covered = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(keyboard));
+    CGRect keyboard = [_stage convertRect:[note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue] fromView:nil];
+    // A keyboard along another side of the stage does not cover its bottom.
+    BOOL below = CGRectGetWidth(keyboard) >= CGRectGetWidth(_stage.bounds) * 0.9 && CGRectGetMinY(keyboard) > 0;
+    CGFloat covered = below ? MAX(0, CGRectGetMaxY(_stage.bounds) - CGRectGetMinY(keyboard)) : 0;
     _bottom.constant = -(covered > 0 ? covered + 12 : 20);
     [UIView animateWithDuration:[note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue] animations:^{ [self.view layoutIfNeeded]; }];
 }

@@ -1,12 +1,15 @@
 #import "NetworkFolder.h"
 #import <Foundation/Foundation.h>
 #import "GCDWebServer.h"
+#import "GCDWebServerConnection.h"
 #import "GCDWebServerDataRequest.h"
 #import "GCDWebServerDataResponse.h"
 #import "GCDWebServerFileRequest.h"
 #import "GCDWebServerFileResponse.h"
 #import "../zxtouch/zxtouch/NetworkFolderSettings.h"
+#import "../zxtouch/zxtouch/PlaySettingsStore.h"
 #import "../zxtouch/zxtouch/ScriptSchedule.h"
+#include "RemoteAuth.h"
 
 // The part of WebDAV that Finder, Windows and the Files app need.
 
@@ -129,7 +132,10 @@ static GCDWebServerResponse *copyOrMove(GCDWebServerRequest *request, NSString *
         if (![files removeItemAtPath:target error:nil]) return reply(500);
     }
     BOOL worked = move ? [files moveItemAtPath:path toPath:target error:nil] : [files copyItemAtPath:path toPath:target error:nil];
-    if (worked && move) ZXScheduleMove(path, target);
+    if (worked && move) {
+        ZXScheduleMove(path, target);
+        ZXPlaySettingsMove(path, target);
+    }
     return reply(worked ? (replaced ? 204 : 201) : 500);
 }
 
@@ -157,9 +163,9 @@ static GCDWebServerResponse *handle(GCDWebServerRequest *request)
     if ([method isEqualToString:@"DELETE"]) {
         if (atRoot) return reply(403);
         if (!exists(path, NULL)) return reply(404);
-        if (![files removeItemAtPath:path error:nil]) return reply(500);
-        ZXScheduleMove(path, nil);
-        return reply(204);
+        // Its schedule stays. Finder deletes a folder first when it replaces it,
+        // and the scheduler cleans up after scripts that are really gone.
+        return reply([files removeItemAtPath:path error:nil] ? 204 : 500);
     }
     if ([method isEqualToString:@"MKCOL"]) {
         if (exists(path, NULL)) return reply(405);
@@ -182,6 +188,43 @@ static GCDWebServerResponse *handle(GCDWebServerRequest *request)
     return reply(405);
 }
 
+// Makes each address wait longer after every few wrong passwords.
+@interface ZXNetworkFolderConnection : GCDWebServerConnection
+@end
+
+@implementation ZXNetworkFolderConnection
+
+- (GCDWebServerResponse *)preflightRequest:(GCDWebServerRequest *)request
+{
+    static NSMutableDictionary<NSString *, NSDictionary *> *failures;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ failures = [NSMutableDictionary dictionary]; });
+    NSString *address = [self.remoteAddressString componentsSeparatedByString:@":"].firstObject ?: @"";
+    @synchronized (failures) {
+        NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
+        NSTimeInterval wait = [failures[address][@"until"] doubleValue] - now;
+        if (wait > 0) {
+            GCDWebServerResponse *response = reply(429);
+            [response setValue:[NSString stringWithFormat:@"%d", (int)wait + 1] forAdditionalHeader:@"Retry-After"];
+            return response;
+        }
+        GCDWebServerResponse *refused = [super preflightRequest:request];
+        // The first request never has a password, which is not a guess.
+        NSString *given = request.headers[@"Authorization"];
+        if (!given) return refused;
+        if (!refused) {
+            [failures removeObjectForKey:address];
+        } else {
+            unsigned count = [failures[address][@"count"] unsignedIntValue] + 1;
+            if (failures.count > 256) [failures removeAllObjects];
+            failures[address] = @{ @"count": @(count), @"until": @(now + zxAuthDelaySeconds(count)) };
+        }
+        return refused;
+    }
+}
+
+@end
+
 static void reload(void)
 {
     static GCDWebServer *server;
@@ -199,6 +242,7 @@ static void reload(void)
     NSMutableDictionary *options = [@{
         GCDWebServerOption_Port: @(ZX_NETWORK_FOLDER_PORT),
         GCDWebServerOption_ServerName: @"ZXTouch",
+        GCDWebServerOption_ConnectionClass: [ZXNetworkFolderConnection class],
         GCDWebServerOption_AutomaticallySuspendInBackground: @NO,
     } mutableCopy];
     if (password.length) {

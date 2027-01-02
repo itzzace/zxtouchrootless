@@ -19,6 +19,7 @@ typedef struct { int x, y; } ZXColorHit;
 #define ZX_SEARCH_MAX_HITS 100
 #define ZX_SEARCH_NO_MEMORY -1
 #define ZX_SEARCH_FLAT_IMAGE -2
+#define ZX_SEARCH_FLAT_MIDDLE -3
 
 // Cuts the area to the screen. A width or height of 0 means "up to the edge".
 static inline bool zxClampArea(ZXSearchArea *area, int width, int height) {
@@ -358,7 +359,7 @@ static int zxFindTurnedImage(const uint8_t *screen, int screenWidth, int screenH
         int count = zxFindOneSize(screen, screenWidth, area, &gray, turned, side, side, threshold, limit, tried, &best);
         free(turned);
         if (count == ZX_SEARCH_NO_MEMORY || count == ZX_SEARCH_FLAT_IMAGE) {
-            found = count;
+            found = count == ZX_SEARCH_FLAT_IMAGE ? ZX_SEARCH_FLAT_MIDDLE : count;
             break;
         }
         if (best <= *bestScore) continue;

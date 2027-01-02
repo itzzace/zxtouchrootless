@@ -73,7 +73,7 @@ int playScriptWithSettings(UInt8* path, int repeatTime, float playSpeed, float s
     if (playSpeed <= 0) playSpeed = 1.0f;
     currentRunSpeed = playSpeed;
 
-    [scriptPlayer setPath:[NSString stringWithFormat:@"%s", path]];
+    [scriptPlayer setPath:([NSString stringWithUTF8String:(const char *)path] ?: @"")];
     [scriptPlayer setRepeatTime:repeatTime];
     [scriptPlayer setSpeed:playSpeed];
     [scriptPlayer setInterval:sleepBetweenRun];

@@ -30,6 +30,10 @@ static NSError *imageSearchError(NSString *message) {
                            userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"-1;;%@\r\n", message]}];
 }
 
+// Searching takes about 24 bytes for every pixel, in the same process as the
+// home screen. This is well above the biggest iPad screen.
+static BOOL isTooBig(CGImageRef image) { return CGImageGetWidth(image) * CGImageGetHeight(image) > 8000000; }
+
 // Returns the number of hits, or -1 with an error.
 // A reach of 0 looks for it turned to any angle. Looks inside another picture
 // instead of on the screen when there is one.
@@ -43,12 +47,19 @@ static int findImageOnScreen(NSString *path, NSString *picture, float threshold,
         return -1;
     }
     CGImageRef screen = NULL;
+    NSString *big = isTooBig(file.CGImage) ? path : nil;
     if (picture.length) {
         screen = CGImageRetain([UIImage imageWithContentsOfFile:picture].CGImage);
+        if (screen && isTooBig(screen)) big = picture;
         if (!screen) {
             *error = imageSearchError([NSString stringWithFormat:@"Unable to open the picture to look in: %@", picture]);
             return -1;
         }
+    }
+    if (big) {
+        CGImageRelease(screen);
+        *error = imageSearchError([NSString stringWithFormat:@"This picture is too big to search. Make it about the size of the screen: %@", big]);
+        return -1;
     }
     size_t width = 0, height = 0, imageWidth = 0, imageHeight = 0;
     uint8_t *image = zxCopyPixels(file.CGImage, &imageWidth, &imageHeight);
@@ -68,6 +79,10 @@ static int findImageOnScreen(NSString *path, NSString *picture, float threshold,
     free(pixels);
     if (count == ZX_SEARCH_FLAT_IMAGE) {
         *error = imageSearchError(@"This image is all one color, so there is nothing to recognize. Use find_color instead.");
+        return -1;
+    }
+    if (count == ZX_SEARCH_FLAT_MIDDLE) {
+        *error = imageSearchError(@"The middle of this image is all one color. A turned search only compares the middle, so cut out a part with something in the center.");
         return -1;
     }
     if (count < 0) {

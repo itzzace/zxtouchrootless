@@ -377,27 +377,20 @@ Boolean init()
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            [@"1-block-started" writeToFile:@"/var/mobile/d1.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
-
             // nativeBounds is always in portrait physical pixels, unaffected by rotation
             CGRect nativeBounds = [UIScreen mainScreen].nativeBounds;
             CGFloat width = nativeBounds.size.width;
             CGFloat height = nativeBounds.size.height;
             [Screen setScreenSize:(width<height?width:height) height:(width>height?width:height)];
-            [@"3-screen-set" writeToFile:@"/var/mobile/d3.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
             popupWindow = [[PopupWindow alloc] init];
-            [@"4-popup-init" writeToFile:@"/var/mobile/d4.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
             initSenderId();
             startPopupListeningCallBack();
-            [@"5-sender-init" writeToFile:@"/var/mobile/d5.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
             if (!init()) { return; }
-            [@"6-init-done" writeToFile:@"/var/mobile/d6.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
             call_system("chown -R mobile:mobile /var/mobile/Library/ZXTouch");
-            [@"7-before-socketServer" writeToFile:@"/var/mobile/d7.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
             // After the socket, because scripts need it.
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_global_queue(0, 0), ^{ zxStartScheduler(); });

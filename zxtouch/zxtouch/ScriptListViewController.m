@@ -16,6 +16,7 @@
 #import "ScriptPlaySettings/PlaySettingsNavigationController.h"
 #import "ScriptPlaySettings/ScheduleViewController.h"
 #import "ScriptSchedule.h"
+#import "PlaySettingsStore.h"
 #import "Util.h"
 
 @interface ScriptListViewController ()
@@ -337,29 +338,11 @@
         if ([[NSFileManager defaultManager] fileExistsAtPath:target]) { [self showError:@"Something with that name already exists."]; return; }
         NSError *error = nil;
         if (![[NSFileManager defaultManager] moveItemAtPath:path toPath:target error:&error]) { [self showError:error.localizedDescription]; return; }
-        [self movePlaySettingsFrom:path to:target];
+        ZXPlaySettingsMove(path, target);
         ZXScheduleMove(path, target);
         [self refreshTable];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
-}
-
-// Repeat settings are stored by path, in the app and in the panel.
-- (void)movePlaySettingsFrom:(NSString *)source to:(NSString *)target {
-    NSMutableDictionary *config = [NSMutableDictionary dictionaryWithContentsOfFile:SCRIPT_PLAY_CONFIG_PATH];
-    if (!config) return;
-    NSString *from = source.stringByStandardizingPath, *to = target.stringByStandardizingPath;
-    for (NSString *key in @[@"individual_configs", @"panel_options"]) {
-        if (![config[key] isKindOfClass:[NSDictionary class]]) continue;
-        NSMutableDictionary *moved = [NSMutableDictionary dictionary];
-        [config[key] enumerateKeysAndObjectsUsingBlock:^(NSString *path, id value, BOOL *stop) {
-            NSString *plain = path.stringByStandardizingPath;
-            BOOL inside = [plain isEqualToString:from] || [plain hasPrefix:[from stringByAppendingString:@"/"]];
-            moved[inside ? [to stringByAppendingString:[plain substringFromIndex:from.length]] : path] = value;
-        }];
-        config[key] = moved;
-    }
-    [config writeToFile:SCRIPT_PLAY_CONFIG_PATH atomically:YES];
 }
 
 - (void)duplicate:(NSString *)path {
